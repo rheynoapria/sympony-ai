@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Windows port, classic Settings' wording:** The classic Settings page says "this PC" on Windows where it said "this Mac": the Notifications card, Integrations (Claude Code and Paseo not found), Paseo's requests, the lyrics' romanization and translation, Pony Assistant's page (looking for agents, how many are ready, Share my day, the scheduled briefs, where chats are kept), and YouTube in Music names the browsers Windows reads (Chrome, Edge, Brave, Vivaldi) without "macOS asks once" (#39).
 - **Windows port, Open Calendar:** On a PC where the new Outlook has replaced Mail and Calendar (most of Windows 11 now), Open Calendar did nothing: Windows' "show the calendar at today" answers that it worked without opening anything there. It now opens Windows' Calendar app at today while it's there, else the new Outlook (#71).
+- **Release tooling:** `release/build.sh` stops when the Settings app doesn't build. Before, a failed `bun install` skipped that build, so the installer could carry whatever Settings was built last. With the packages already installed, a bun too old to read `settings-ui/bun.lock` is now only a warning. The script also clears each bundler's folder first, so an older installer left there is no longer copied in with the new one. `tools/bump-version.sh` now runs on a PC where `python3` is only the Microsoft Store's alias, as `build.sh` does.
 
 ## [0.3.0-beta.1] - 2026-11-26
 
