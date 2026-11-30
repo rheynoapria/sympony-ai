@@ -98,7 +98,7 @@ export const MEDIA_ROWS: readonly Row[] = [
     t: "toggle",
     k: "ytVideo",
     label: "Show YouTube videos in Music",
-    sub: "While a video plays on youtube.com in Chrome, Edge, Brave or Vivaldi, the Music section plays it too, muted and in step with the tab. Sympony reads the browser’s address bar and tab names to find it, never the pages. YouTube Music stays the music view.",
+    sub: "While a video plays on youtube.com in Chrome, Edge, Firefox, Brave or Vivaldi, the Music section plays it too, muted and in step with the tab. Sympony reads the browser’s address bar and tab names to find it, never the pages. YouTube Music stays the music view.",
   },
   {
     t: "toggle",

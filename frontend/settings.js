@@ -555,7 +555,7 @@ const SECTIONS = [
       { t: 'custom', render: renderVlcStatus },
       { t: 'h2', text: 'YouTube' },
       { t: 'toggle', k: 'ytVideo', label: _t('Show YouTube videos in Music'), sub: MAC_SYS() ? _t('While a video plays on youtube.com in Brave, Chrome, Edge, Arc, Vivaldi, Opera or Safari, the Music section plays it too, muted and in step with the tab. Sympony reads the browser’s tab addresses to find it (macOS asks once). YouTube Music stays the music view.')
-        : _t('While a video plays on youtube.com in Chrome, Edge, Brave or Vivaldi, the Music section plays it too, muted and in step with the tab. Sympony reads the browser’s address bar and tab names to find it, never the pages. YouTube Music stays the music view.') },
+        : _t('While a video plays on youtube.com in Chrome, Edge, Firefox, Brave or Vivaldi, the Music section plays it too, muted and in step with the tab. Sympony reads the browser’s address bar and tab names to find it, never the pages. YouTube Music stays the music view.') },
       { t: 'toggle', k: 'ytVideoFill', label: _t('Fill the section with the video'), sub: _t('Off: the whole video in the middle, its colours glowing at the sides. On: edge to edge, top and bottom cropped.') },
       { t: 'h2', text: _t('Lyrics') },
       { t: 'toggle', k: 'lyricsEnabled', label: _t('Lyrics'), sub: _t('The words of the song, in time with it when there are timings; lyrics without them scroll slowly as the song plays (marked Not timed). The ❝ button in the player on Home shows the player with the lyrics next to it, and goes back to the calendar. They come from LRCLIB: the song’s title, artist, album and length are sent to lrclib.net.') },
