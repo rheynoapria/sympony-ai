@@ -40,6 +40,59 @@ pub fn access() -> bool {
     store().is_some()
 }
 
+/// What Open Calendar opens.
+#[derive(Debug, PartialEq, Eq)]
+enum Pick {
+    /// Windows' Calendar app (Mail and Calendar) at today: it shows the appointments and takes `outlookcal:`
+    Today,
+    /// the new Outlook, which replaced it (the app id of the one that takes `ms-outlook:`): it has no appointments
+    /// provider and doesn't take `outlookcal:`, so `ShowTimeFrameAsync` "works" there without opening anything. Opened
+    /// by its app id, as the Start menu opens it (an `ms-outlook:` link only starts it in the background, with no
+    /// window); its Calendar is a click away.
+    Outlook(String),
+    Nothing,
+}
+
+/// From which apps take which links (`handler`): the Calendar app while it's there, else the new Outlook.
+fn pick(handler: impl Fn(&str) -> Option<String>) -> Pick {
+    if handler("outlookcal").is_some() {
+        Pick::Today
+    } else if let Some(id) = handler("ms-outlook") {
+        Pick::Outlook(id)
+    } else {
+        Pick::Nothing
+    }
+}
+
+/// Opens the calendar app (`Pick`). Nothing when there's none. It waits on WinRT: not on a UI thread.
+pub fn open_app() {
+    super::mta();
+    match pick(handler) {
+        Pick::Today => {
+            let unix_ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
+            let now = DateTime { UniversalTime: (unix_ms + FROM_1601_MS) * 10_000 };
+            let day = TimeSpan { Duration: 24 * 60 * 60 * 10_000_000 };
+            if AppointmentManager::ShowTimeFrameAsync(now, day).and_then(|op| op.join()).is_err() {
+                super::shell::open("outlookcal:");
+            }
+        }
+        Pick::Outlook(id) => {
+            super::shell::open(&format!("shell:AppsFolder\\{id}"));
+        }
+        Pick::Nothing => {}
+    }
+}
+
+/// The app that takes `scheme:` links, by its app id (AUMID). Windows' own answer, so a packaged app (Outlook) counts
+/// too: those aren't under `HKEY_CLASSES_ROOT`.
+fn handler(scheme: &str) -> Option<String> {
+    use ::windows::core::HSTRING;
+    use ::windows::System::Launcher;
+    let apps = Launcher::FindUriSchemeHandlersAsync(&HSTRING::from(scheme)).and_then(|op| op.join()).ok()?;
+    let id = apps.GetAt(0).ok()?.AppUserModelId().ok()?.to_string();
+    (!id.is_empty()).then_some(id)
+}
+
 fn ms(d: DateTime) -> i64 {
     d.UniversalTime / 10_000 - FROM_1601_MS
 }
@@ -106,4 +159,26 @@ pub fn events(from: i64, to: i64) -> Vec<Value> {
         }));
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const OUTLOOK: &str = "Microsoft.OutlookForWindows_8wekyb3d8bbwe!Microsoft.OutlookforWindows";
+
+    #[test]
+    fn the_calendar_app_first_then_the_new_outlook() {
+        let only = |scheme: &'static str, id: &'static str| move |s: &str| (s == scheme).then(|| id.to_string());
+        assert_eq!(pick(|_| Some("app".into())), Pick::Today);
+        assert_eq!(pick(only("outlookcal", "microsoft.windowscommunicationsapps_8wekyb3d8bbwe!microsoft.windowslive.calendar")), Pick::Today);
+        assert_eq!(pick(only("ms-outlook", OUTLOOK)), Pick::Outlook(OUTLOOK.into()));
+        assert_eq!(pick(|_| None), Pick::Nothing);
+    }
+
+    #[test]
+    fn a_scheme_no_app_takes_has_no_handler() {
+        super::super::mta();
+        assert_eq!(handler("sympony-no-such-scheme-20261130"), None);
+    }
 }

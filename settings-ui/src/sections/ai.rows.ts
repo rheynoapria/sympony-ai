@@ -19,6 +19,7 @@ export const AI_KEYS = [
   "ponySkillsOff",
   "ponyFace",
   "ponyPeek",
+  "ponyPeekStyle",
   "ponyShape",
   "ponyColor",
 ] as const;
@@ -28,7 +29,7 @@ export const AI_ROWS: readonly Row[] = [
   { t: "custom", id: "brain", tab: "brain", label: "Brain", sub: "Where Pony thinks, and with which account", words: "otak model account akun sign in masuk quota kuota claude codex gemini server api key" },
   { t: "custom", id: "abilities", tab: "abilities", label: "Abilities", sub: "What Pony may use while it answers", words: "kemampuan web search cari internet commands files perintah file exec yolo terminal share my day context tools mcp eyes mata layar screen accessibility aksesibilitas baca jendela code mode kode ask other ai tanya ai lain chatgpt gemini claude browser profil profile" },
   { t: "custom", id: "persona", tab: "persona", label: "Persona", sub: "Pony’s name and how it talks to you", words: "nama name style gaya template instructions instruksi" },
-  { t: "custom", id: "look", tab: "look", label: "Appearance", sub: "How Pony looks in the notch", words: "tampilan look eyes mata peek mengintip shape bentuk color warna" },
+  { t: "custom", id: "look", tab: "look", label: "Appearance", sub: "How Pony looks in the notch", words: "tampilan look eyes mata peek mengintip shape bentuk color warna swing ayunan style gaya classic klasik" },
   { t: "custom", id: "skills", tab: "skills", label: "Skills", sub: "Instructions Pony follows for a kind of task", words: "skill import export folder SKILL.md" },
   { t: "custom", id: "memory", tab: "memory", label: "Memory", sub: "What Pony remembers about you between chats", words: "memori ingatan remember forget lupakan learn belajar facts fakta" },
   { t: "custom", id: "briefs", tab: "briefs", label: "Scheduled briefs", sub: "A message Pony answers by itself on the days you pick", words: "ringkasan terjadwal brief schedule jadwal pagi morning" },

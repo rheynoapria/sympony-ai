@@ -73,6 +73,7 @@ const st = {
   dragging: false,
   typing: false,
   openedByShortcut: false,
+  openedByPeekClick: false, // chat opened by a classic peek click under a bottom Island, the pointer not in it yet
   keyOpen: false,        // opened with the shortcut (← / → switch tabs without the mouse on it)
   media: { active: false },
   mediaAt: 0,
@@ -563,21 +564,27 @@ function layout() {
     : (shell === 'tuck' || aside || shell === 'handle') ? { x: hit.x, y: hit.y, w: hit.w, h: hit.h + 8 }
     : { x: hit.x - ear - 2, y: hit.y, w: hit.w + ear * 2 + 4, h: hit.h + 12 }];
 
-  // Pony peek host under the closed notch: clickable (`peekHit`) ONLY while shown, kept separate from `hit`/`vis`
-  // so approaching or hovering Pony lets Pony peek calmly without triggering `openOnHover` on the notch.
+  // Pony peek host under the closed notch (or the Island): its rect joins vis ONLY while shown. Hovering it never opens
+  // the notch, in either style (#60; overPeekOnly), so the hit rect isn't stretched down to it
   const peekEl = $('#ponyPeek');
-  let peekHit = null;
-  const allowPeek = canPonyPeek() && formCls === 'f-top';
+  const swingPeek = peekIsSwing();
+  const place = swingPeek
+    ? NotchKit.peekPlacement({ form, islandAnchor, gap, h, left, w })
+    : NotchKit.peekPlacementClassic({ form, islandAnchor, gap, h, left, w, innerWidth: window.innerWidth, innerHeight: window.innerHeight });
+  if (place) ponyPeekPlace = place;
+  let peekRect = null;
   if (peekEl) {
-    if (ponyPeekShown && allowPeek) {
-      const pTop = gap + h - 22;
-      peekEl.style.left = left + 'px';
-      peekEl.style.top = pTop + 'px';
-      peekHit = { x: left - 42, y: gap + h, w: 84, h: 42 };
+    if (ponyPeekShown && canPonyPeek() && place) {
+      peekEl.style.left = place.x + 'px';
+      peekEl.style.top = place.top + 'px';
+      // static: nothing of the swing above a short notch (the classic canvas is never clipped)
+      peekEl.style.clipPath = swingPeek && place.clip > 0 ? `inset(${place.clip}px 0 0 0)` : '';
+      peekRect = place.rect;
     } else if (ponyPeekShown) {
       hidePonyPeek(true);
     }
   }
+  if (peekRect) vis.push(peekRect);
   if (pillBridge) vis.push(pillBridge);
   if (pillRect) vis.push(pillRect);
   const devBar = window.SYMPONY_SHELL_DEV ? $('#shellDevBar') : null;
@@ -587,12 +594,10 @@ function layout() {
   if (outline.vis.length) vis.push(...outline.vis);
   const round = (rc) => ({ x: Math.round(rc.x), y: Math.round(rc.y), w: Math.round(rc.w), h: Math.round(rc.h) });
   const near = asideMode() ? round({ x: left - w / 2 - ear - 6, y: 0, w: w + ear * 2 + 12, h: gap + h + 12 }) : null;
-  const peekBand = allowPeek
-    ? round({ x: left - w / 2 - 40, y: gap + h, w: w + 80, h: 68 })
-    : null;
+  const peekBand = canPonyPeek() && place ? round(place.band) : null;
   st.hitMsg = { x: Math.round(hit.x), y: Math.round(hit.y), w: Math.round(hit.w), h: Math.round(hit.h),
     extra: bbRect ? round(bbRect) : null, vis: vis.map(round), strip: stripTint(artOpacity(inline), w, rowH, ear, left),
-    near, near2: null, peek: peekBand, peekHit: peekHit ? round(peekHit) : null };
+    near, near2: null, peek: peekBand };
   sendHit();
   paintProgress();
   syncArrows();
@@ -768,7 +773,8 @@ function openNotch(page) {
 }
 
 function closeNotch() {
-  cancel('close'); cancel('open'); cancel('summon');
+  cancel('close'); cancel('open'); cancel('summon'); cancel('peekClickClose');
+  st.openedByPeekClick = false;
   if (!st.open) return;
   if (st.typing) endTyping();
   st.open = false;
@@ -854,11 +860,56 @@ function bump() {
   notchEl.classList.add('bump');
 }
 
+// A classic peek click under a bottom Island opens chat above the pointer (the panel grows upward), so Rust's hover
+// goes false at once: no close-on-leave until the pointer has been in the panel (onHover(true) ends the hold); if it
+// never comes, the panel closes after 5 s, unless the user is typing or the pointer is on it then (from then on the
+// usual close-on-leave applies)
+function holdPeekClickOpen() {
+  st.openedByPeekClick = true;
+  later('peekClickClose', 5000, () => {
+    if (!st.openedByPeekClick) return;
+    st.openedByPeekClick = false;
+    if (!st.hover && !st.typing) closeNotch();
+  });
+}
+
 function scheduleClose() {
+  if (st.openedByPeekClick) return;
   if (st.open && !st.hover && !st.dragging && !st.ctxOpen && !st.seeking && !st.typing && !st.snap && !st.moving && !voiceActive()) {
     later('close', st.settings.closeDelay, closeNotch);
   }
 }
+
+// Under a bottom or bottom-right Island the chat a peek click opens grows upward, away from the pointer: it's held
+// open until the pointer gets there (holdPeekClickOpen)
+function peekChatOpensAway() {
+  const s = st.settings;
+  return NotchKit.peekChatOpensAway(shellFormOf(), (s && s.islandAnchor) || 'bottom');
+}
+
+// The pointer is on the shown peek and not on the notch: hovering the peek must not open the notch, in either style
+// (#60). DOM :hover only catches up once the window gets mouse events, so the deferred check asks again; reaching the
+// notch later re-arms the open through its pointerenter
+function overPeekOnly() {
+  if (!ponyPeekShown || notchEl.matches(':hover')) return false;
+  const p = $('#ponyPeek');
+  return !!(p && p.matches(':hover'));
+}
+
+// Schedules the hover-open when its conditions hold; shared by the hover event and the pointer reaching the notch
+// from the swing (Rust's hover stays true across the two, so no new event comes then)
+function hoverOpenLater() {
+  // with notifications showing, Sympony doesn't open on hover (their X and cards stay reachable); a click on the
+  // notch opens it
+  // (not while the adhan's stop button or a check button is there to be pressed, nor the Teleprompter's strip or its
+  // paused pill: a click on that one brings the strip back)
+  const overBubble = !!(bubbleEl && bubbleEl.matches(':hover'));
+  const belowInteractive = !!$('#below.show button');
+  if (!overBubble && !overPeekOnly() && !belowInteractive && !notifShowing() && !claudeShowing() && !st.adhan && !tickShowing() && !teleMode() && !st.open && !st.typing && st.settings.openOnHover && !st.moving && !st.tucked && !ponyPokeTimer) later('open', Math.max(st.settings.hoverDelay, 60), () => { if (!st.moving && !st.typing && !ponyPokeTimer && !(bubbleEl && bubbleEl.matches(':hover')) && !overPeekOnly()) openNotch(feedSumActive() ? 'feed' : undefined); });
+}
+
+// the move from the peek onto the notch re-arms the open (Rust sends no new hover then)
+notchEl.addEventListener('pointerenter', () => { if (st.hover && ponyPeekShown) hoverOpenLater(); });
 
 api.onHover((inside) => {
   st.hover = inside;
@@ -867,15 +918,11 @@ api.onHover((inside) => {
   if (inside) {
     cancel('close');
     cancel('summon');
+    cancel('peekClickClose');
     st.openedByShortcut = false;
+    st.openedByPeekClick = false;
     if (st.snap) { openNotch('snap'); return; }
-    // with notifications showing, Sympony doesn't open on hover (their X and cards stay reachable); a click on the
-    // notch opens it
-    // (not while the adhan's stop button or a check button is there to be pressed, nor the Teleprompter's strip or its
-    // paused pill: a click on that one brings the strip back)
-    const overBubble = !!(bubbleEl && bubbleEl.matches(':hover'));
-    const belowInteractive = !!$('#below.show button');
-    if (!overBubble && !belowInteractive && !notifShowing() && !claudeShowing() && !st.adhan && !tickShowing() && !teleMode() && !st.open && !st.typing && st.settings.openOnHover && !st.moving && !st.tucked) later('open', Math.max(st.settings.hoverDelay, 60), () => { if (!st.moving && !st.typing && !(bubbleEl && bubbleEl.matches(':hover'))) openNotch(feedSumActive() ? 'feed' : undefined); });
+    hoverOpenLater();
     if (!st.open) { renderClosed(); layout(); }
   } else {
     cancel('open');
@@ -1027,7 +1074,8 @@ window.addEventListener('error', (e) => api.log(`error: ${e.message} @ ${(e.file
 // half-finished interaction and close.
 api.on('notch:reset', () => {
   st.hover = false; st.dragging = false; st.moving = false; st.seeking = false; st.openedByShortcut = false; st.summoned = false;
-  cancel('open'); cancel('dragEnd'); cancel('summon');
+  st.openedByPeekClick = false;
+  cancel('open'); cancel('dragEnd'); cancel('summon'); cancel('peekClickClose');
   notchEl.classList.remove('moving', 'dragging', 'on-share');
   hideCtx();
   endTyping();
@@ -2857,38 +2905,86 @@ function ponyEyeHtml(mood, count) {
   return `<span class="eyew${count === 1 ? ' one' : ''}">${count === 2 ? glyph + glyph : glyph}${badge}</span>`;
 }
 
-// Pony peek host under the closed notch
-const PONY_PEEK_GRIP_Y = 23;
+// Pony peek host under the closed notch, in the style of Settings → Pony → Peek style (`ponyPeekStyle`): 'classic'
+// (default, beta's peek) or 'swing' (Pony on a swing); NotchKit.peekStyle() reads it
+const PONY_PEEK_GRIP_Y = 23; // (classic: where its paws grip the notch's rim)
 let ponyPeekShown = false;
 let ponyPeekByCursor = false;
 let ponyPeekHovering = false;
 let ponyPeekTimer = null;
 let ponyPeekLeaveTimer = null;
 let ponyPeekHandle = null;
+let ponyPeekStyleNow = null; // the style ponyPeekHandle was mounted with (null: no handle)
+let ponyPeekPlace = null; // the last non-null peek placement of the current style (NotchKit.peekPlacement[Classic]())
+let ponyPokeTimer = null; // pending chat open after a poke (swing)
+let ponyPeekPauseTimer = null; // pauses the swing's rAF once the exit has played
+let lastPeekPtr = null; // previous pointer event over the swing, for nudge()'s velocity
 let lastPonyMood = 'idle';
+// Pony's face centre below the notch edge: about 0.6 of the swing canvas, minus the part behind the notch
+const PEEK_FACE_Y = Math.round(NotchKit.PEEK_SWING.h * 0.6) - NotchKit.PEEK_SWING.hidden;
+
+function peekIsSwing() { return NotchKit.peekStyle(st.settings) === 'swing'; }
 
 function canPonyPeek() {
   const s = st.settings;
   if (!s || s.ponyPeek === false || ponyReducedMotion()) return false;
   if (st.open || st.hudOnly || claudeShowing() || notifShowing()) return false;
   if (st.shell === 'hidden' || st.shell === 'tuck' || st.shell === 'aside' || st.shell === 'handle') return false;
-  if (s.notchForm === 'island' || s.notchForm === 'drawer') return false;
+  const form = shellFormOf();
+  if (peekIsSwing() ? !NotchKit.peekForm(form, (s.islandAnchor || 'bottom')) : !NotchKit.peekFormClassic(form)) return false;
   return true;
 }
 
+// The classic Pony's paws (#60): gripping the notch's rim, waving while it's hovered or done. The swing's stay on its
+// ropes
 function syncPonyPeekHands(handle, mood) {
-  if (!handle || !handle.setHands) return;
+  if (!handle || !handle.setHands || ponyPeekStyleNow !== 'classic') return;
   if (ponyPeekHovering || mood === 'done') handle.setHands('wave');
   else handle.setHands('grip', PONY_PEEK_GRIP_Y);
 }
 
+// Drops the mounted peek (its style changed): hidden at once without a layout, its timers cleared and the handle
+// destroyed, so nothing of the old style fires into the next mount
+function retirePonyPeek() {
+  hidePonyPeek(true);
+  if (ponyPeekPauseTimer) { clearTimeout(ponyPeekPauseTimer); ponyPeekPauseTimer = null; }
+  if (ponyPeekHandle && ponyPeekHandle.destroy) ponyPeekHandle.destroy();
+  ponyPeekHandle = null;
+  ponyPeekPlace = null;
+  ponyPeekStyleNow = null;
+}
+
 function ensurePonyPeekHandle() {
+  const style = NotchKit.peekStyle(st.settings);
+  if (ponyPeekHandle && style !== ponyPeekStyleNow) retirePonyPeek();
   if (ponyPeekHandle) return ponyPeekHandle;
   const cv = $('#ponyPeekCanvas');
   if (!cv || !window.Pony) return null;
+  const swing = style === 'swing';
+  const host = $('#ponyPeek');
+  // first the style's size (the host's class sets the canvas's CSS size, which Pony.mount measures); a changed class
+  // lands in the new style's hidden pose at once, without a transition, so this show plays that style's entry
+  if (host && host.classList.contains('swing') !== swing) {
+    host.classList.toggle('swing', swing);
+    host.style.transition = cv.style.transition = 'none';
+    void host.offsetWidth;
+    host.style.transition = cv.style.transition = '';
+  }
+  const size = swing ? NotchKit.PEEK_SWING : NotchKit.PEEK_CLASSIC;
+  cv.width = size.w;
+  cv.height = size.h;
   const lk = ponyLook();
-  const mood = currentPonyMood();
-  ponyPeekHandle = window.Pony.mount(cv, {
+  // a done mounts as idle, so the show's setMood('done') right after still celebrates (hops, sparks)
+  const mood = currentPonyMood() === 'done' ? 'idle' : currentPonyMood();
+  ponyPeekHandle = window.Pony.mount(cv, swing ? {
+    swing: true,
+    scale: 0.58,
+    hop: 0.35,
+    shadow: false,
+    shape: lk.shape,
+    color: lk.color,
+    mood,
+  } : {
     scale: 0.9,
     shape: lk.shape,
     color: lk.color,
@@ -2897,8 +2993,8 @@ function ensurePonyPeekHandle() {
     shadow: false,
     hop: 0.45,
   });
+  ponyPeekStyleNow = ponyPeekHandle ? style : null;
   syncPonyPeekHands(ponyPeekHandle, mood);
-  const host = $('#ponyPeek');
   if (host) {
     host.onpointerenter = () => {
       ponyPeekHovering = true;
@@ -2911,8 +3007,20 @@ function ensurePonyPeekHandle() {
     };
     host.onclick = (e) => {
       e.stopPropagation();
-      if (ponyPeekHandle) ponyPeekHandle.poke();
-      openNotch('chat');
+      if (!peekIsSwing()) { // classic (beta): poke, chat at once
+        if (ponyPeekHandle) ponyPeekHandle.poke();
+        if (peekChatOpensAway()) holdPeekClickOpen(); // under a bottom Island the chat opens above the pointer
+        openNotch('chat');
+        return;
+      }
+      if (ponyPokeTimer || !ponyPeekHandle) return; // a second click inside the 300 ms: no second poke
+      ponyPeekHandle.poke(cv ? e.clientX - cv.getBoundingClientRect().left : e.offsetX);
+      // the peek stays up until the pending open fires (no auto-hide meanwhile)
+      if (ponyPeekTimer) { clearTimeout(ponyPeekTimer); ponyPeekTimer = null; }
+      ponyPokeTimer = setTimeout(() => {
+        ponyPokeTimer = null;
+        if (ponyPeekShown) openNotch('chat');
+      }, 300);
     };
   }
   return ponyPeekHandle;
@@ -2925,22 +3033,32 @@ function showPonyPeek(ms = 3500, byCursor = false) {
   if (ponyPeekLeaveTimer) { clearTimeout(ponyPeekLeaveTimer); ponyPeekLeaveTimer = null; }
   const handle = ensurePonyPeekHandle();
   const lk = ponyLook();
-  const mood = currentPonyMood();
+  if (ponyPeekPauseTimer) { clearTimeout(ponyPeekPauseTimer); ponyPeekPauseTimer = null; }
   if (handle) {
     if (handle.resume) handle.resume();
     handle.setLook(lk.shape, lk.color);
-    handle.setMood(mood);
-    syncPonyPeekHands(handle, mood);
   }
   const was = ponyPeekShown;
+  if (handle) {
+    // a fresh show first drops motion left from while hidden (a hop, sparks; the swing also re-enters), then takes
+    // the mood that holds now
+    if (!was && handle.enter) handle.enter();
+    handle.setMood(currentPonyMood());
+    syncPonyPeekHands(handle, currentPonyMood());
+  }
   ponyPeekShown = true;
   ponyPeekByCursor = !!byCursor;
+  notchEl.classList.add('pony-peek-on'); // (notch.css: the invisible title strip lets the pointer through to Pony)
   host.classList.add('show');
   host.setAttribute('aria-hidden', 'false');
   if (ponyPeekTimer) { clearTimeout(ponyPeekTimer); ponyPeekTimer = null; }
-  if (ms > 0) {
+  if (ms > 0 && !ponyPokeTimer) { // not while a poke's chat open is pending
     ponyPeekTimer = setTimeout(() => {
       ponyPeekTimer = null;
+      // hovering the peek doesn't open the notch, so it never hides under a resting pointer (the click would fall
+      // through to the window below): re-arm instead (:hover alone can stay true once the window is click-through;
+      // st.hover is Rust's cursor truth)
+      if (host.matches(':hover') && st.hover && showPonyPeek(ms, ponyPeekByCursor)) return;
       hidePonyPeek();
     }, ms);
   }
@@ -2951,12 +3069,23 @@ function showPonyPeek(ms = 3500, byCursor = false) {
 function hidePonyPeek(skipLayout) {
   if (ponyPeekTimer) { clearTimeout(ponyPeekTimer); ponyPeekTimer = null; }
   if (ponyPeekLeaveTimer) { clearTimeout(ponyPeekLeaveTimer); ponyPeekLeaveTimer = null; }
-  if (ponyPeekHandle && ponyPeekHandle.pause) ponyPeekHandle.pause();
+  if (ponyPokeTimer) { clearTimeout(ponyPokeTimer); ponyPokeTimer = null; } // cancels a pending chat open
   const host = $('#ponyPeek');
   const was = ponyPeekShown;
+  if (!peekIsSwing()) {
+    if (ponyPeekHandle && ponyPeekHandle.pause) ponyPeekHandle.pause(); // classic (beta): paused at once
+  } else if (was && ponyPeekHandle) {
+    if (ponyPeekHandle.exit) ponyPeekHandle.exit();
+    if (ponyPeekPauseTimer) clearTimeout(ponyPeekPauseTimer);
+    ponyPeekPauseTimer = setTimeout(() => {
+      ponyPeekPauseTimer = null;
+      if (ponyPeekHandle && ponyPeekHandle.pause) ponyPeekHandle.pause();
+    }, 300);
+  }
   ponyPeekShown = false;
   ponyPeekByCursor = false;
   ponyPeekHovering = false;
+  notchEl.classList.remove('pony-peek-on');
   if (host) {
     host.classList.remove('show');
     host.setAttribute('aria-hidden', 'true');
@@ -2972,7 +3101,9 @@ function syncPonyMood() {
   const lk = ponyLook();
   if (ponyPeekHandle) {
     ponyPeekHandle.setLook(lk.shape, lk.color);
-    ponyPeekHandle.setMood(mood);
+    // hidden, it follows every mood but done (a done's hop and sparks would replay on a later peek; showPonyPeek
+    // sets the mood that holds then), so the next done still celebrates
+    if (ponyPeekShown || mood !== 'done') ponyPeekHandle.setMood(mood);
     syncPonyPeekHands(ponyPeekHandle, mood);
   }
   if (!canPonyPeek()) {
@@ -2988,37 +3119,53 @@ function syncPonyMood() {
 // Rust-side cursor polling (hover.rs) drives peek even while the window ignores mouse events outside the hit rect
 api.on('pony:near', (near) => {
   if (near) {
-    showPonyPeek(0, true);
-  } else if (ponyPeekShown && ponyPeekByCursor) {
+    showPonyPeek(0, true); // (#60: it stays while the pointer is near)
+  } else if (ponyPeekShown && ponyPeekByCursor && !ponyPokeTimer) {
+    // a short grace, so passing over the band's edge doesn't flicker it (#60); not while it's hovered, nor while a
+    // poke's chat open is pending
     if (ponyPeekLeaveTimer) clearTimeout(ponyPeekLeaveTimer);
     ponyPeekLeaveTimer = setTimeout(() => {
       ponyPeekLeaveTimer = null;
-      if (ponyPeekShown && ponyPeekByCursor && !ponyPeekHovering) hidePonyPeek();
+      if (ponyPeekShown && ponyPeekByCursor && !ponyPeekHovering && !ponyPokeTimer) hidePonyPeek();
     }, 180);
   }
 });
 
 document.addEventListener('pointermove', (e) => {
-  if (!st.box || !canPonyPeek()) {
+  const pl = ponyPeekPlace;
+  if (!st.box || !pl || !canPonyPeek()) {
     if (ponyPeekShown) hidePonyPeek();
     return;
   }
+  const swing = peekIsSwing();
+  const inBox = (rc) => e.clientX >= rc.x && e.clientX <= rc.x + rc.w && e.clientY >= rc.y && e.clientY <= rc.y + rc.h;
   if (ponyPeekShown && ponyPeekHandle) {
-    const cx = (st.box.left + st.box.right) / 2;
-    ponyPeekHandle.lookAt((e.clientX - cx) / 100, (e.clientY - (st.box.bottom + 18)) / 60);
+    // the classic Pony looks from 18 px under the edge (#60), the swing from its face; only the swing is nudged
+    ponyPeekHandle.lookAt((e.clientX - pl.x) / 100, (e.clientY - (pl.edge + (swing ? PEEK_FACE_Y : 18))) / 60);
+    if (swing && inBox(pl.rect)) {
+      const prev = lastPeekPtr;
+      const dt = prev ? e.timeStamp - prev.t : 0;
+      if (prev && dt > 0 && dt <= 100) ponyPeekHandle.nudge((e.clientX - prev.x) / dt * 1000);
+    }
   }
+  lastPeekPtr = { x: e.clientX, t: e.timeStamp };
   // Browser preview fallback (under Tauri, Rust `hover.rs` owns `pony:near` show/hide across click-through)
   if (api.engine === 'rust') return;
-  const nearY = e.clientY >= st.box.bottom && e.clientY <= st.box.bottom + 68;
-  const nearX = e.clientX >= st.box.left - 40 && e.clientX <= st.box.right + 40;
-  if (nearY && nearX) {
+  if (inBox(pl.band) || (swing && inBox(pl.rect))) {
     showPonyPeek(0, true);
-  } else if (ponyPeekShown && ponyPeekByCursor) {
+  } else if (ponyPeekShown && ponyPeekByCursor && !ponyPokeTimer) {
     hidePonyPeek();
   }
 });
 document.addEventListener('pointerleave', () => {
-  if (api.engine !== 'rust' && ponyPeekShown && ponyPeekByCursor) hidePonyPeek();
+  if (api.engine !== 'rust' && ponyPeekShown && ponyPeekByCursor && !ponyPokeTimer) hidePonyPeek();
+});
+// Peek style changed in Settings: the mounted peek goes at once, and the next show mounts the new style (`s`, since
+// st.settings may still be the old one here)
+api.onSettings((s) => {
+  if (!ponyPeekHandle || NotchKit.peekStyle(s) === ponyPeekStyleNow) return;
+  retirePonyPeek();
+  layout(); // its vis rect goes, and ponyPeekPlace is measured again
 });
 
 let lastActKey = '';
