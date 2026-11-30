@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Windows port, classic Settings' wording:** The classic Settings page says "this PC" on Windows where it said "this Mac": the Notifications card, Integrations (Claude Code and Paseo not found), Paseo's requests, the lyrics' romanization and translation, Pony Assistant's page (looking for agents, how many are ready, Share my day, the scheduled briefs, where chats are kept), and YouTube in Music names the browsers Windows reads (Chrome, Edge, Brave, Vivaldi) without "macOS asks once" (#39).
+- **Windows port, Open Calendar:** On a PC where the new Outlook has replaced Mail and Calendar (most of Windows 11 now), Open Calendar did nothing: Windows' "show the calendar at today" answers that it worked without opening anything there. It now opens Windows' Calendar app at today while it's there, else the new Outlook (#71).
 
 ## [0.3.0-beta.1] - 2026-11-26
 
