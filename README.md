@@ -6,7 +6,7 @@
 
 # Sympony
 
-**Your desktop notch AI companion — local-first Pony assistant (MCP, Skills, Eyes & Hands, Module Creator), offline Indonesian-first voice dictation, and 24+ extensible OLED modules in Rust.**
+**Your desktop notch AI companion — local-first Pony assistant (MCP, Skills, Eyes & Hands, Custom Widget Creator), offline Indonesian-first voice dictation, 25 OLED modules, and unlimited animated Custom Widgets in Rust.**
 
 <p>
   <a href="https://sympony.enlabs.my.id"><img src="https://img.shields.io/badge/Portal-sympony.enlabs.my.id-7c5dfa?style=for-the-badge" alt="Sympony Portal" /></a>
@@ -22,8 +22,9 @@
 
 <p>
   <a href="#-meet-pony--your-notch-ai-companion">Meet Pony</a> •
+  <a href="#-custom-widgets--animated-oled-companions">Custom Widgets</a> •
   <a href="#-voice-v1--on-device-indonesian-first-dictation">Offline Voice</a> •
-  <a href="#-24-oled-notch-modules--custom-widgets">Notch Modules</a> •
+  <a href="#-25-oled-notch-modules">Notch Modules</a> •
   <a href="#-platform-support">Platforms</a> •
   <a href="https://github.com/rheynoapria/sympony-ai/projects">Roadmap</a> •
   <a href="#-security--privacy-by-design">Security</a> •
@@ -36,7 +37,7 @@
 
 ## Why Sympony?
 
-Most desktop notch utilities stop at media controls or file shelves. **Sympony** turns the top of your screen into a pure OLED (`#000`) command center powered by a native Rust + Tauri 2 backend — combining a **local-first AI companion (Pony)**, **on-device speech-to-text**, **YouTube video mode**, **24 built-in productivity modules**, and an extensible **Custom Modules & Animated OLED Pet engine** in one lightweight desktop app.
+Most desktop notch utilities stop at media controls or file shelves. **Sympony** turns the top of your screen into a pure OLED (`#000`) command center powered by a native Rust + Tauri 2 backend — combining a **local-first AI companion (Pony)**, **on-device speech-to-text**, **YouTube video mode**, **25 built-in productivity modules**, and an extensible **Custom Widgets & Animated OLED Pet engine** in one lightweight desktop app.
 
 > **Open Source & 100% Self-Contained**
 > This open-source repository ships with **no hardcoded cloud AI backend or hosted Sympony AI connection**. Pony connects directly to **your own local CLI agents** (Claude Code, Codex, Gemini CLI, etc.) or **any OpenAI-compatible server you control** (Ollama, LM Studio, or your own gateway). Any hosted Sympony AI endpoint exists solely in official Enlabs release bundles and is never embedded in source builds.
@@ -100,7 +101,7 @@ Fast, private dictation engineered for **Indonesian & Indonesian–English code-
 
 ---
 
-## 🎛️ 24+ OLED Notch Modules & Custom Widgets
+## 🎛️ 25 OLED Notch Modules
 
 Swipe, scroll, or pick from the floating menu notch to switch across built-in and custom modular widgets — styled in pure OLED Black (`#000`), Liquid Smoked Crystal **Glass**, or custom **Color** themes with 18 module layout presets:
 
@@ -110,7 +111,47 @@ Swipe, scroll, or pick from the floating menu notch to switch across built-in an
 | **Media & Focus** | **Home** (Now Playing, album-art ambient waves, **YouTube Video Mode & Floating PiP**, mirror) • **Pomodoro** (focus timer, stopwatch, ambient sounds) • **Teleprompter** (camera-aligned scrolling script) • **Radio** (Radio Browser streams) |
 | **Tasks & Time** | **Calendar** (monthly events, local & Google Calendar sync) • **Todo** (tasks with trash/restore & optional Google Tasks sync) • **Notes** (quick scratchpad) • **World Clock** (meeting planner) • **Day Progress** • **Prayer Times** (countdown & adhan) |
 | **System & Dev** | **Shelf** (drag-and-drop file tray, Drop Actions, Share & drag-out) • **Control** (volume, audio I/O, brightness, Wi-Fi, Bluetooth, Focus, Color Picker) • **System** (CPU, RAM, disk, network) • **GitHub** (PR review queue) • **Feed & RSS** (with streaming Pony summaries) • **Bluetooth / Speed Test** (Cloudflare) • **Notifications** • **Launcher** • **Bookmarks** • **Weather** (Open-Meteo) • **Health & Screen Time** |
-| **Custom Modules** | **Declarative OLED Widget & Animation Engine** — Build custom widgets & animated pixel-art companions (**Mochi Pet** Tamagotchi, **Daily Habits**, **Crypto Pulse**) with **Pony Creator Mode**, test interactively in **Settings → Custom Modules Studio** (Dashboard, Full Notch & Closed Pill), pin to the closed notch, and share `.symponypack.json` packs |
+
+---
+
+## 🎨 Custom Widgets & Animated OLED Companions
+
+Go beyond the 25 built-in modules by creating your own local OLED notch widgets and interactive desktop pets — **with zero coding and zero risk to built-in modules** (currently shipping in Beta `v0.3.0-beta.1+` for macOS & Windows):
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### ✨ Pony Creator Mode & Live Chat Previews
+- **Describe It, Watch It Live** — Switch Pony's composer mode selector (`Chat` / `Creator` / `Auto UI`) to **Creator**, ask for any widget (*"make me an animated pixel Tamagotchi pet I can feed"*, *"daily habit tracker"*, *"Bitcoin price pulse"*), and test the interactive OLED preview right inside chat before installing.
+- **Hot-Reload Into Your Notch** — Saved custom widgets register straight into your notch carousel, Dashboard grid, and Module Styling Library with zero restarts.
+
+</td>
+<td width="50%" valign="top">
+
+### 🐾 Declarative OLED Animation Engine
+- **Pixel-Art & Vector Sprites** — Render crisp Retina `<canvas>` multi-frame pixel-art and whitelisted SVG `sprite` nodes inside pure-OLED cards with zero `eval()`.
+- **Motion, Particles & State** — 8 GPU-composited motion presets (`walk`, `bounce`, `float`, `breathe`, `wiggle`, `spin`, `pulse`, `shake`), stage-anchored particle bursts (`hearts`, `sparkles`, `stars`, `confetti`, `zzz`, `water`), passive local `tick` timers, compound `multi` actions, `sparkline`, `barChart`, `tabs`, and semantic progress bars.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### 🖥️ Settings → Custom Modules Preview Studio
+- **Live Interactive OLED Stage** — Dedicated top-level **Custom Modules** sidebar studio in Settings to test widgets across **Dashboard**, **Full Notch**, and simulated **Closed Pill (`view.pill`)** modes before or after installing.
+- **Pin to Closed Notch** — Pin any custom widget (like your Tamagotchi pet or live crypto price) to the closed notch Live Activity pill.
+
+</td>
+<td width="50%" valign="top">
+
+### 📦 Starter Templates, Sharing & Sandbox
+- **1-Click Starter Templates** — Try **Mochi Pet** (animated pixel Tamagotchi), **Daily Habits**, and **Crypto Pulse** right out of the box.
+- **Shareable `.symponypack.json` & Hardened Proxy** — Export/import custom widgets safely across macOS & Windows; HTTPS fetches run through an SSRF-safe proxy with **explicit per-domain approval**, OS Keychain secret bindings, and automatic domain disarm on pack or backup import.
+
+</td>
+</tr>
+</table>
 
 ---
 
@@ -173,7 +214,7 @@ flowchart LR
 | `crates/voice/` | Offline Indonesian-first hybrid STT engine, phonetic post-corrector, KBBI normalizer, and eval harness |
 | `crates/platform/` | Cross-platform OS traits (`Trigger`, `Capture`, `Insert`, `Secrets`, `Location`, `AX`) and native bindings |
 | `crates/contract/` | Frontend–backend IPC contract definition and parity verification (`216/216`) |
-| `frontend/` | Lightweight, zero-bundler OLED notch UI, Pony character canvas, 24 built-in tabs, and declarative Custom Modules engine |
+| `frontend/` | Lightweight, zero-bundler OLED notch UI, Pony character canvas, 25 built-in tabs, and declarative Custom Widgets engine |
 | `settings-ui/` | Modern React + TypeScript Settings, Onboarding & Custom Modules Studio UI (built via Bun into `frontend/settings-dist/`) |
 
 ---
