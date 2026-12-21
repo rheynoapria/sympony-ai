@@ -564,8 +564,9 @@ function layout() {
     : (shell === 'tuck' || aside || shell === 'handle') ? { x: hit.x, y: hit.y, w: hit.w, h: hit.h + 8 }
     : { x: hit.x - ear - 2, y: hit.y, w: hit.w + ear * 2 + 4, h: hit.h + 12 }];
 
-  // Pony peek host under the closed notch (or the Island): its rect joins vis ONLY while shown. Hovering it never opens
-  // the notch, in either style (#60; overPeekOnly), so the hit rect isn't stretched down to it
+  // Pony peek host under the closed notch (or the Island): clickable (`peekHit`) ONLY while shown, kept separate from
+  // `hit`/`vis` so hovering Pony (Classic or Swing) stays interactive without firing `notch:hover` (#60; overPeekOnly
+  // still guards the top 12 px lip where the closed notch's vis overlaps)
   const peekEl = $('#ponyPeek');
   const swingPeek = peekIsSwing();
   const place = swingPeek
@@ -584,7 +585,6 @@ function layout() {
       hidePonyPeek(true);
     }
   }
-  if (peekRect) vis.push(peekRect);
   if (pillBridge) vis.push(pillBridge);
   if (pillRect) vis.push(pillRect);
   const devBar = window.SYMPONY_SHELL_DEV ? $('#shellDevBar') : null;
@@ -597,7 +597,7 @@ function layout() {
   const peekBand = canPonyPeek() && place ? round(place.band) : null;
   st.hitMsg = { x: Math.round(hit.x), y: Math.round(hit.y), w: Math.round(hit.w), h: Math.round(hit.h),
     extra: bbRect ? round(bbRect) : null, vis: vis.map(round), strip: stripTint(artOpacity(inline), w, rowH, ear, left),
-    near, near2: null, peek: peekBand };
+    near, near2: null, peek: peekBand, peekHit: peekRect ? round(peekRect) : null };
   sendHit();
   paintProgress();
   syncArrows();
@@ -892,6 +892,7 @@ function peekChatOpensAway() {
 // notch later re-arms the open through its pointerenter
 function overPeekOnly() {
   if (!ponyPeekShown || notchEl.matches(':hover')) return false;
+  if (ponyPeekHovering) return true;
   const p = $('#ponyPeek');
   return !!(p && p.matches(':hover'));
 }
@@ -1074,7 +1075,7 @@ window.addEventListener('error', (e) => api.log(`error: ${e.message} @ ${(e.file
 // half-finished interaction and close.
 api.on('notch:reset', () => {
   st.hover = false; st.dragging = false; st.moving = false; st.seeking = false; st.openedByShortcut = false; st.summoned = false;
-  st.openedByPeekClick = false;
+  st.openedByPeekClick = false; ponyPeekNear = false;
   cancel('open'); cancel('dragEnd'); cancel('summon'); cancel('peekClickClose');
   notchEl.classList.remove('moving', 'dragging', 'on-share');
   hideCtx();
@@ -2911,6 +2912,7 @@ const PONY_PEEK_GRIP_Y = 23; // (classic: where its paws grip the notch's rim)
 let ponyPeekShown = false;
 let ponyPeekByCursor = false;
 let ponyPeekHovering = false;
+let ponyPeekNear = false; // Rust's 60 Hz `pony:near` truth (peekBand encloses peekRect in both Classic and Swing)
 let ponyPeekTimer = null;
 let ponyPeekLeaveTimer = null;
 let ponyPeekHandle = null;
@@ -3057,8 +3059,8 @@ function showPonyPeek(ms = 3500, byCursor = false) {
       ponyPeekTimer = null;
       // hovering the peek doesn't open the notch, so it never hides under a resting pointer (the click would fall
       // through to the window below): re-arm instead (:hover alone can stay true once the window is click-through;
-      // st.hover is Rust's cursor truth)
-      if (host.matches(':hover') && st.hover && showPonyPeek(ms, ponyPeekByCursor)) return;
+      // ponyPeekNear / st.hover is Rust's cursor truth)
+      if ((ponyPeekHovering || host.matches(':hover')) && (ponyPeekNear || st.hover) && showPonyPeek(ms, ponyPeekByCursor)) return;
       hidePonyPeek();
     }, ms);
   }
@@ -3118,6 +3120,7 @@ function syncPonyMood() {
 
 // Rust-side cursor polling (hover.rs) drives peek even while the window ignores mouse events outside the hit rect
 api.on('pony:near', (near) => {
+  ponyPeekNear = !!near;
   if (near) {
     showPonyPeek(0, true); // (#60: it stays while the pointer is near)
   } else if (ponyPeekShown && ponyPeekByCursor && !ponyPokeTimer) {
@@ -3151,13 +3154,15 @@ document.addEventListener('pointermove', (e) => {
   lastPeekPtr = { x: e.clientX, t: e.timeStamp };
   // Browser preview fallback (under Tauri, Rust `hover.rs` owns `pony:near` show/hide across click-through)
   if (api.engine === 'rust') return;
-  if (inBox(pl.band) || (swing && inBox(pl.rect))) {
+  ponyPeekNear = inBox(pl.band) || (swing && inBox(pl.rect));
+  if (ponyPeekNear) {
     showPonyPeek(0, true);
   } else if (ponyPeekShown && ponyPeekByCursor && !ponyPokeTimer) {
     hidePonyPeek();
   }
 });
 document.addEventListener('pointerleave', () => {
+  if (api.engine !== 'rust') ponyPeekNear = false;
   if (api.engine !== 'rust' && ponyPeekShown && ponyPeekByCursor && !ponyPokeTimer) hidePonyPeek();
 });
 // Peek style changed in Settings: the mounted peek goes at once, and the next show mounts the new style (`s`, since
