@@ -31,6 +31,14 @@
 
   const rnd = (a, b) => a + Math.random() * (b - a);
 
+  // the swing rig (peek under the notch): the seat's pendulum is driven by [amplitude deg, Hz] per mood
+  const SWING_MAX = 8;
+  const SWING_DRIVE = { music: [4, 1.9], think: [1.5, 0.25], listening: [3, 0.5] };
+  const swingAim = (mood, t) => {
+    const d = SWING_DRIVE[mood];
+    return d ? d[0] * Math.sin(2 * Math.PI * d[1] * t) : 0;
+  };
+
   // the fringe's colour (light, mid, dark); the body stays a soft lavender white
   const COLOR_STOPS = {
     Lavender: ['#c6bbff', '#8f7bff', '#5a42df'],
@@ -107,10 +115,15 @@
       target: null,
       hopTimer: null,
       pokeTimer: null,
+      hop2Timer: null, // done: the second scripted hop (swing)
+      landTimer: null, // enter: when the seat lands (swing)
+      giggleUntil: 0, // a poke on a swing shows the happy face until then
       // little mitten paws, only when asked (setHands): none | rest | grip (on an edge at canvas y gripY) | up | wave
+      swing: opt && opt.swing ? { th: new Spring(0, 60, 6), drop: new Spring(0, 180, 10) } : null, // seat angle (deg), seat drop (px)
       hands: {
         pose: 'none',
         gripY: 0,
+        gripX: 1.0, // body half-widths; the swing sets it so the paws sit on the ropes
         gripLocal: -0.3,
         p: [-1, 1].map((side) => ({ x: new Spring(side * 0.8, 130, 14), y: new Spring(0.4, 130, 14), s: new Spring(0, 170, 15), r: new Spring(0, 120, 13) })),
       },
@@ -124,14 +137,29 @@
     const initKind = { think: 'think', attention: 'attention', done: 'done' }[b.mood];
     if (initKind) { b.badgeKind = initKind; b.badge.v = 1; b.badge.t = 1; }
 
+    if (b.swing) {
+      // on the ropes from the first frame: mid-body (gripLocal 0), x at the rope (a + 0.045 S, a = 0.36 S)
+      b.hands.pose = 'grip';
+      b.hands.gripX = 1.125;
+      b.hands.gripLocal = 0;
+      b.hands.p.forEach((p, i) => {
+        const [x, y, s, r] = pawTarget(b.hands, i ? 1 : -1, 0, true);
+        Object.assign(p.x, { v: x, t: x });
+        Object.assign(p.y, { v: y, t: y });
+        Object.assign(p.s, { v: s, t: s });
+        Object.assign(p.r, { v: r, t: r });
+      });
+    }
+
     b.setShape = (name) => {
       const s = validShape(name);
       if (b.shape === s) return;
       b.shape = s;
       for (const k of SHAPE_KEYS) b.form[k].t = SHAPE_DEFS[s][k] ?? 0;
       if (!reducedMotion()) {
-        b.sy.vel -= 5;
-        b.sx.vel += 5;
+        const kick = b.swing ? 3 : 5; // (a swing keeps within sx/sy 0.84–1.14)
+        b.sy.vel -= kick;
+        b.sx.vel += kick;
       }
     };
     b.hop = (power = 1) => {
@@ -150,8 +178,10 @@
       const now = performance.now();
       b.clicks = b.clicks.filter((c) => now - c < 700).concat(now);
       if (!reducedMotion()) {
-        b.sx.vel += 6;
-        b.sy.vel -= 6;
+        if (!b.swing) { // (on a swing the targets alone squash it, within sx/sy 0.86–1.14)
+          b.sx.vel += 6;
+          b.sy.vel -= 6;
+        }
         b.sy.t = 0.86;
         b.sx.t = 1.14;
         if (b.pokeTimer) clearTimeout(b.pokeTimer);
@@ -171,6 +201,10 @@
 
   function spark(b) {
     const c = ['#ffd60a', '#ff6b9a', '#64d2ff', '#30d158', '#bf5af2'][Math.floor(rnd(0, 5))];
+    if (b.swing) { // a small puff beside the head, alternating sides, that stays inside the swing's canvas (S07b)
+      const side = b.parts.length % 2 ? 1 : -1;
+      return { x: side * rnd(40, 50) * b.scale, y: rnd(-30, -12) * b.scale, vx: side * rnd(10, 45) * b.scale, vy: rnd(-145, -80) * b.scale, life: rnd(0.45, 0.7), c, r: rnd(2, 4) * b.scale, g: 250 };
+    }
     return {
       x: 0,
       y: -40 * b.scale,
@@ -215,7 +249,7 @@
     const kind = { think: 'think', attention: 'attention', done: 'done' }[mood];
     if (kind) b.badgeKind = kind;
     b.badge.t = kind ? 1 : 0;
-    b.smile.t = mood === 'happy' || mood === 'done' || mood === 'music' ? 1 : 0;
+    b.smile.t = mood === 'happy' || mood === 'done' || mood === 'music' || now < b.giggleUntil ? 1 : 0;
 
     if (b.y < 0 || b.vy < 0) {
       b.vy += 3200 * b.scale * dt;
@@ -228,10 +262,11 @@
         b.sx.t = 1;
         b.sy.vel -= 9 * hit;
         b.sx.vel += 9 * hit;
+        if (b.swing) b.swing.drop.vel += 40;
       }
     }
 
-    if (!reduced) {
+    if (!reduced && !b.swing) {
       if (mood === 'done' && b.y === 0 && Math.random() < dt * 0.8) {
         b.hop(1);
         for (let i = 0; i < 10; i++) b.parts.push(spark(b));
@@ -240,8 +275,17 @@
       if (mood === 'happy' && b.y === 0 && Math.random() < dt * 0.35) b.hop(0.6);
     }
 
-    const sway = mood === 'music' && !reduced ? Math.sin(b.t * 2 * Math.PI * 1.9) : 0;
-    b.lean.t = mood === 'dizzy' ? Math.sin(b.t * 9) * 0.9 : sway * 0.7 + b.look.x.v * 0.25;
+    const th = b.swing && b.swing.th;
+    const sway = mood === 'music' && !reduced ? Math.sin((b.t - (th ? 0.08 : 0)) * 2 * Math.PI * 1.9) : 0; // on a swing the nod lags the seat
+    b.lean.t = mood === 'dizzy' ? Math.sin(b.t * 9) * 0.9
+      : th ? -0.3 * th.v / SWING_MAX + sway * 0.7 + b.look.x.v * 0.25 + (mood === 'listening' ? 0.25 : 0)
+        : sway * 0.7 + b.look.x.v * 0.25;
+    if (th) {
+      // spring constants follow the mood; position and velocity stay continuous across a change
+      const driven = !reduced && SWING_DRIVE[mood];
+      th.t = driven ? swingAim(mood, b.t) : 0;
+      [th.k, th.d] = mood === 'sleep' ? [30, 9] : driven ? [400, 30] : [60, 6];
+    }
 
     b.hands.p.forEach((p, i) => {
       const [x, y, sz, r] = pawTarget(b.hands, i ? 1 : -1, b.t, reduced);
@@ -250,15 +294,19 @@
       p.s.t = sz;
       p.r.t = r;
     });
-    const springs = [b.look.x, b.look.y, b.sx, b.sy, b.lean, b.smile, b.shut, b.badge, ...Object.values(b.form), ...pawSprings(b)];
+    const springs = [b.look.x, b.look.y, b.sx, b.sy, b.lean, b.smile, b.shut, b.badge, ...Object.values(b.form), ...pawSprings(b), ...(b.swing ? [th, b.swing.drop] : [])];
     const steps = Math.max(1, Math.ceil(dt / (1 / 240)));
     const h = dt / steps;
     for (let i = 0; i < steps; i++) {
       for (const sp of springs) sp.step(h);
+      if (th && Math.abs(th.v) > SWING_MAX) {
+        th.v = Math.sign(th.v) * SWING_MAX;
+        if (th.vel * th.v > 0) th.vel = 0;
+      }
     }
     b.parts = b.parts.filter((p) => (p.life -= dt) > 0);
     for (const p of b.parts) {
-      p.vy += 900 * dt;
+      p.vy += (p.g || 900) * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
     }
@@ -269,7 +317,7 @@
     const w = still ? 0 : 1;
     switch (h.pose) {
       case 'rest': return [side * 0.97, 0.42, 1, -side * 0.45];
-      case 'grip': return [side * 1.0, h.gripLocal, 1.15, side * 0.1];
+      case 'grip': return [side * h.gripX, h.gripLocal, 1.15, side * 0.1];
       case 'up': return [side * (1.06 + 0.05 * Math.sin(t * 13 + side) * w), -1.02 + 0.09 * Math.sin(t * 15 + side * 1.7) * w, 1, side * 0.55];
       case 'wave':
         return side > 0
@@ -284,14 +332,14 @@
     const reduced = reducedMotion();
     const mood = now < b.dizzyUntil ? 'dizzy' : b.mood;
     if (now < b.dizzyUntil) return false;
-    if (b.hopTimer || b.pokeTimer) return false;
+    if (b.hopTimer || b.pokeTimer || b.hop2Timer || b.landTimer || now < b.giggleUntil) return false;
     if (b.y < 0 || b.vy !== 0) return false;
     if (b.bt > -1) return false;
     if (b.parts.length > 0) return false;
     // Active non-idle moods (and waving or reaching paws) animate continuously unless reduced motion is set
     if (!reduced && mood !== 'idle') return false;
     if (!reduced && (b.hands.pose === 'up' || b.hands.pose === 'wave')) return false;
-    const springs = [b.look.x, b.look.y, b.sx, b.sy, b.lean, b.smile, b.shut, b.badge, ...Object.values(b.form), ...pawSprings(b)];
+    const springs = [b.look.x, b.look.y, b.sx, b.sy, b.lean, b.smile, b.shut, b.badge, ...Object.values(b.form), ...pawSprings(b), ...(b.swing ? [b.swing.th, b.swing.drop] : [])];
     for (const sp of springs) {
       if (!sp.settled()) return false;
     }
@@ -407,7 +455,7 @@
   }
 
   function face(ctx, b, mood, a, bb, S) {
-    const open = Math.max(0.08, b.open.v);
+    const open = Math.max(0.08, b.open.v * (b.swing ? 1 - b.shut.v : 1)); // (a swing's eyes open with the lids' spring)
     const ey = bb * 0.22;
     const gap = a * 0.3;
     const rx = a * 0.1;
@@ -562,7 +610,7 @@
       ctx.textAlign = 'center';
       for (let i = 0; i < 2; i++) {
         const p = reduced ? 0.4 + i * 0.3 : (b.t * 0.45 + i / 2) % 1;
-        ctx.globalAlpha = reduced ? 1 : Math.sin(p * Math.PI);
+        ctx.globalAlpha = (reduced ? 1 : Math.sin(p * Math.PI)) * (b.swing ? b.shut.v : 1);
         ctx.font = `900 ${S * (0.1 + (1 - i) * 0.06)}px -apple-system, system-ui`;
         ctx.fillText(i ? 'z' : 'Z', x - a * 0.1 + i * S * 0.1 + p * S * 0.05, y - p * S * 0.12 + i * S * 0.04);
       }
@@ -600,6 +648,7 @@
 
   function draw(ctx, b, W, H, ox, floor) {
     const S = Math.min(W, H) * b.scale;
+    if (b.swing) floor = H * 0.78 + b.swing.drop.v; // the seat top
     const f = b.form;
     const hair = COLOR_STOPS[b.color] || COLOR_STOPS.Lavender;
     const a = (S * f.w.v) / 2;
@@ -615,8 +664,43 @@
     const fluffy = b.shape === 'Soft';
 
     const air = Math.min(1, -b.y / (S * 0.5));
+    const ropeX = a + S * 0.045;
+    if (b.swing) {
+      // everything hangs from the pivot (ox, 0): ropes, then the seat, then Pony
+      const seat = Math.max(3.5, S * 0.075);
+      ctx.save();
+      ctx.translate(ox, 0);
+      ctx.rotate((b.swing.th.v * Math.PI) / 180);
+      ctx.translate(-ox, 0);
+      const rg = ctx.createLinearGradient(0, 0, 0, floor);
+      rg.addColorStop(0, hair[0]);
+      rg.addColorStop(1, hair[1]);
+      ctx.strokeStyle = rg;
+      ctx.lineWidth = Math.max(1.4, S * 0.03);
+      ctx.lineCap = 'round';
+      for (const side of [-1, 1]) { // (from 4 px down: still under a 20 px notch, but no rope end sits on its top edge)
+        ctx.beginPath();
+        ctx.moveTo(ox + side * ropeX, 4);
+        ctx.lineTo(ox + side * ropeX, floor + seat * 0.5);
+        ctx.stroke();
+      }
+      const sg = ctx.createLinearGradient(0, floor, 0, floor + seat);
+      sg.addColorStop(0, hair[1]);
+      sg.addColorStop(1, hair[2]);
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      // (macOS 11's WKWebView may lack roundRect: a plain rect then)
+      (ctx.roundRect || ctx.rect).call(ctx, ox - ropeX - S * 0.07, floor, 2 * (ropeX + S * 0.07), seat, seat / 2);
+      ctx.fill();
+      ctx.fillStyle = hair[2]; // knots where the ropes meet the seat
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(ox + side * ropeX, floor + seat * 0.5, seat * 0.38, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
     ctx.save();
-    if (!b.shadow) ctx.globalAlpha = 0;
+    if (!b.shadow || b.swing) ctx.globalAlpha = 0;
     ctx.filter = `blur(${S * 0.035}px)`;
     ctx.fillStyle = `rgba(40,20,90,${0.32 - air * 0.18})`;
     ctx.beginPath();
@@ -675,7 +759,7 @@
     ctx.save();
     ctx.translate(lx * a * 0.22, ly * bb * 0.14);
     ctx.scale(1 - Math.abs(lx) * 0.12, 1 - Math.abs(ly) * 0.08);
-    face(ctx, b, mood, a, bb, S);
+    face(ctx, b, mood !== 'dizzy' && (performance.now() < b.giggleUntil || (b.swing && mood === 'music')) ? 'happy' : mood, a, bb, S); // (^ ^)
     ctx.restore();
 
     // the fringe (a touch of parallax against the face)
@@ -724,7 +808,14 @@
       ctx.fill();
     }
     // a gripping paw stays on its edge (canvas y gripY) as the body moves or squashes
+    if (b.swing) {
+      // paws on the ropes, mid-body, at a fixed canvas height while Pony hops or squashes
+      b.hands.gripY = floor - bot - a * 0.13;
+      b.hands.gripX = ropeX / (a * sx);
+    }
     b.hands.gripLocal = ((b.hands.gripY - floor - b.y) / sy + bot + a * 0.13) / bb;
+    // on a swing the paws are held on the ropes, not sprung after them, so a fast squash can't pull them off
+    if (b.swing) b.hands.p.forEach((p, i) => { Object.assign(p.x, { v: (i ? 1 : -1) * b.hands.gripX, vel: 0 }); Object.assign(p.y, { v: b.hands.gripLocal, vel: 0 }); });
     paws(ctx, b, a, bb, S);
     ctx.restore();
 
@@ -736,7 +827,12 @@
       ctx.fill();
     }
     ctx.globalAlpha = 1;
-    adorn(ctx, b, mood, ox, floor + b.y - (bb + bot) * sy - bb * 0.3 * sy, a * sx, bb * sy, S);
+    // on a swing "…", rays and Zz sit beside the head at eye level, outside the right rope and paw
+    const mark = b.swing && mood === 'idle' && b.shut.v > 0.02 ? 'sleep' : mood; // waking: Zz fades as the lids open
+    const beside = b.swing && (mark === 'think' || mark === 'done' || mark === 'sleep');
+    adorn(ctx, b, mark, ox + (beside ? S * 0.29 : 0),
+      beside ? floor + b.y - bot * sy + bb * 0.22 * sy + S * 0.02 : floor + b.y - (bb + bot) * sy - bb * 0.3 * sy, a * sx, bb * sy, S);
+    if (b.swing) ctx.restore();
   }
 
   // ================================================================== 3D (Three.js)
@@ -1057,7 +1153,7 @@
 
   // the drawing every canvas uses: 3D when Three.js is on the page, else 2D
   function paint(ctx, b, W, H, ox, floor) {
-    return typeof window !== 'undefined' && window.THREE && !window.__ponyNo3d ? draw3d(ctx, b, W, H, ox, floor) : draw(ctx, b, W, H, ox, floor);
+    return !b.swing && typeof window !== 'undefined' && window.THREE && !window.__ponyNo3d ? draw3d(ctx, b, W, H, ox, floor) : draw(ctx, b, W, H, ox, floor);
   }
 
   function mount(canvas, opts) {
@@ -1070,6 +1166,7 @@
     let rafId = 0;
     let blinkTimer = null;
     let lastTs = performance.now();
+    let cssW = 0; // canvas CSS width from the last fit()
 
     function fit() {
       const r = canvas.getBoundingClientRect();
@@ -1083,6 +1180,7 @@
         canvas.height = ph;
       }
       ctx.setTransform(d, 0, 0, d, 0, 0);
+      cssW = w;
       return { w, h };
     }
 
@@ -1116,7 +1214,7 @@
       lastTs = now;
       update(b, dt, now);
       if (isAtRest(b, now)) {
-        for (const sp of [b.look.x, b.look.y, b.sx, b.sy, b.lean, b.smile, b.shut, b.badge, ...Object.values(b.form), ...pawSprings(b)]) {
+        for (const sp of [b.look.x, b.look.y, b.sx, b.sy, b.lean, b.smile, b.shut, b.badge, ...Object.values(b.form), ...pawSprings(b), ...(b.swing ? [b.swing.th, b.swing.drop] : [])]) {
           sp.v = sp.t;
           sp.vel = 0;
         }
@@ -1146,8 +1244,25 @@
       setMood(m) {
         const next = m || 'idle';
         if (b.mood === next) return;
+        const prev = b.mood;
         b.mood = next;
-        if (next === 'done') b.hop(1);
+        if (b.hop2Timer) { clearTimeout(b.hop2Timer); b.hop2Timer = null; }
+        if (b.swing && prev === 'sleep' && !reducedMotion()) {
+          b.swing.th.vel += 26; // about 2 degrees
+          b.sy.vel += 1.6; // a small stretch (sy 1.06), narrower meanwhile
+          b.sx.vel -= 1.2;
+        }
+        if (next === 'done' && b.swing) {
+          // two small hops on the seat, each with a kick and 4 sparks
+          const hop = () => {
+            if (reducedMotion()) return;
+            b.hop(1);
+            b.swing.th.vel += 38; // about 3 degrees a hop
+            for (let i = 0; i < 4; i++) b.parts.push(spark(b));
+          };
+          hop();
+          b.hop2Timer = setTimeout(() => { b.hop2Timer = null; hop(); wake(); }, 300);
+        } else if (next === 'done') b.hop(1);
         wake();
       },
       setLook(shape, color) {
@@ -1171,10 +1286,57 @@
         b.hop(power);
         wake();
       },
-      poke() {
+      // fromX: the click's x in canvas CSS px; on a swing the seat is pushed away from it and Pony giggles
+      poke(fromX) {
         b.poke();
+        if (b.swing) {
+          if (!reducedMotion()) b.swing.th.vel += (fromX < cssW / 2 ? -1 : 1) * 95;
+          b.giggleUntil = performance.now() + 600;
+        }
         wake();
       },
+      // the cursor pushes the seat its way (vx in px/s, + = rightwards; a negative angle is the seat to the right), never
+      // past the cursor's pace, so a long sweep doesn't pin it at SWING_MAX; no-op without `swing: true`
+      nudge(vx) {
+        if (!b.swing) return;
+        const th = b.swing.th, v = -Math.max(-60, Math.min(60, vx * 0.04));
+        th.vel = v > 0 ? Math.max(th.vel, Math.min(th.vel + v, v)) : Math.min(th.vel, Math.max(th.vel + v, v));
+        wake();
+      },
+      // a fresh show: every mount starts clean; a swing then also does its scripted arrival
+      enter() {
+        // motion armed while it was hidden (a hop timer firing during a pause, sparks) must not replay now
+        b.parts = [];
+        if (b.hopTimer) { clearTimeout(b.hopTimer); b.hopTimer = null; }
+        if (b.hop2Timer) { clearTimeout(b.hop2Timer); b.hop2Timer = null; }
+        b.y = 0;
+        b.vy = 0;
+        b.sx.t = b.sy.t = 1; // (a pending poke release only sets these to 1 again, so it stays)
+        if (!b.swing) { wake(); return; }
+        Object.assign(b.swing.drop, { v: 0, t: 0, vel: 0 }); // (hidden till now) the seat bounces once, on landing
+        if (!reducedMotion()) {
+          b.swing.th.v = 4;
+          b.swing.th.vel = 0;
+          if (b.landTimer) clearTimeout(b.landTimer);
+          b.landTimer = setTimeout(() => {
+            b.landTimer = null;
+            b.swing.drop.vel += 60;
+            b.sy.t = 0.88;
+            b.sx.t = 1.1;
+            if (b.pokeTimer) clearTimeout(b.pokeTimer);
+            b.pokeTimer = setTimeout(() => { b.pokeTimer = null; b.sy.t = 1; b.sx.t = 1; }, 90);
+            wake();
+          }, 200); // when the host's 460 ms drop reaches the bottom
+        }
+        wake();
+      },
+      exit() {
+        if (!b.swing) return;
+        b.swing.drop.t = 4;
+        if (!reducedMotion()) b.swing.drop.vel += 60; // dipped 4 px by the time the host starts up (70 ms)
+        wake();
+      },
+      swing: () => ({ angle: b.swing ? b.swing.th.v : 0, drop: b.swing ? b.swing.drop.v : 0 }),
       // paws: 'none' | 'rest' | 'grip' (holding an edge at canvas y `gripY`, CSS px) | 'up' | 'wave'
       setHands(pose, gripY) {
         b.hands.pose = pose || 'none';
@@ -1202,6 +1364,8 @@
         if (blinkTimer) { clearTimeout(blinkTimer); blinkTimer = null; }
         if (b.hopTimer) { clearTimeout(b.hopTimer); b.hopTimer = null; }
         if (b.pokeTimer) { clearTimeout(b.pokeTimer); b.pokeTimer = null; }
+        if (b.hop2Timer) { clearTimeout(b.hop2Timer); b.hop2Timer = null; }
+        if (b.landTimer) { clearTimeout(b.landTimer); b.landTimer = null; }
       },
     };
   }
@@ -1266,5 +1430,7 @@
     SHAPE_DEFS,
     faceIcon,
     glyph,
+    swingAim,
+    SWING_MAX,
   };
 })();

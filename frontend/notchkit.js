@@ -207,6 +207,75 @@
     return 'idle';
   }
 
+  // Pony on a swing under the closed notch: canvas size, px hidden behind the
+  // notch edge, mouse-capture margin each side, extra approach depth under the seat.
+  const PEEK_SWING = { w: 104, h: 96, hidden: 24, reach: 40, band: 16 };
+
+  function peekForm(form, islandAnchor) {
+    if (form === 'notch') return true;
+    return form === 'island' && islandAnchor === 'top';
+  }
+
+  function peekPlacement({ form, islandAnchor, gap, h, left, w } = {}) {
+    if (!peekForm(form, islandAnchor)) return null;
+    const edge = form === 'notch' ? gap + h : 10 + h;
+    const rectW = PEEK_SWING.w + 2 * PEEK_SWING.reach;
+    const rectH = PEEK_SWING.h - PEEK_SWING.hidden;
+    const bandH = rectH + PEEK_SWING.band + 10;
+    return {
+      x: left,
+      top: edge - PEEK_SWING.hidden,
+      edge,
+      // px of the host's top that sit above the notch/island top edge (edge - h): clip them (notches under hidden px)
+      clip: Math.max(0, PEEK_SWING.hidden - h),
+      rect: { x: left - PEEK_SWING.w / 2 - PEEK_SWING.reach, y: edge, w: rectW, h: rectH },
+      band: { x: left - w / 2 - PEEK_SWING.reach, y: edge - 10, w: w + 2 * PEEK_SWING.reach, h: bandH },
+    };
+  }
+
+  // Classic peek (beta's, as #60 made it: 84×62, paws on the notch's rim), measured from the real notch/island edge.
+  // Island offsets mirror layout() in notch.js (iy: 10 from top, 60 from bottom; ix: 16 from right).
+  // Canvas size (w × h, as PEEK_SWING), px hidden behind the notch, the mouse rect's height and how far it reaches up,
+  // and the near band's reach each side, rise and height (kept inside the window under a bottom island).
+  const PEEK_CLASSIC = { w: 84, h: 62, hidden: 22, rectH: 42, rectUp: 0, reach: 40, bandUp: 0, bandH: 68 };
+  const ISLAND_CLASSIC = { top: 10, bottom: 60, right: 16 };
+
+  function peekStyle(settings) {
+    return settings && settings.ponyPeekStyle === 'swing' ? 'swing' : 'classic';
+  }
+
+  // the Hidden form only shows summoned, laid out as the top notch (beta peeked there too): placed like 'notch'
+  function peekFormClassic(form) {
+    return form === 'notch' || form === 'island' || form === 'hidden';
+  }
+
+  // Under a bottom or bottom-right island the notch opens upward, away from a pointer on the peek below it (hovering a
+  // peek never opens the notch, #60; a click on one opens the chat there)
+  function peekChatOpensAway(form, islandAnchor) {
+    return form === 'island' && islandAnchor !== 'top';
+  }
+
+  function peekPlacementClassic({ form, islandAnchor, gap, h, left, w, innerWidth, innerHeight } = {}) {
+    if (!peekFormClassic(form)) return null;
+    const island = form === 'island';
+    const edge = island
+      ? (islandAnchor === 'top' ? ISLAND_CLASSIC.top : innerHeight - ISLAND_CLASSIC.bottom - h) + h
+      : gap + h;
+    const x = island && islandAnchor === 'bottom-right' ? innerWidth - ISLAND_CLASSIC.right - w / 2 : left;
+    return {
+      x,
+      top: edge - PEEK_CLASSIC.hidden,
+      edge,
+      rect: { x: x - PEEK_CLASSIC.w / 2, y: edge - PEEK_CLASSIC.rectUp, w: PEEK_CLASSIC.w, h: PEEK_CLASSIC.rectH },
+      band: {
+        x: x - w / 2 - PEEK_CLASSIC.reach,
+        y: edge - PEEK_CLASSIC.bandUp,
+        w: w + 2 * PEEK_CLASSIC.reach,
+        h: Math.min(PEEK_CLASSIC.bandH, (innerHeight || Infinity) - (edge - PEEK_CLASSIC.bandUp)),
+      },
+    };
+  }
+
   function voiceBars(rmsHistory, n = 24) {
     const count = Math.max(1, Number(n) || 24);
     const floor = 0.08;
@@ -967,6 +1036,14 @@
     waveTune,
     agentBundle,
     ponyMood,
+    PEEK_SWING,
+    peekForm,
+    peekPlacement,
+    PEEK_CLASSIC,
+    peekStyle,
+    peekFormClassic,
+    peekChatOpensAway,
+    peekPlacementClassic,
     voiceBars,
     ytView,
     ytSync,

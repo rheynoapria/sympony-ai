@@ -669,6 +669,31 @@ svg { display: block; }
   height: 62px;
   display: block;
 }
+/* Peek style Swing (ponyPeekStyle: 'swing'; the rules above are the Classic one): Pony on a swing under the closed
+   notch (or the top Island). Its top 24 px sit behind the notch (notch z-index 5) when the notch is 24 px or taller;
+   layout() clip-paths the host's top for a shorter one. The host clips anything above its top; the canvas slides up
+   behind the notch to hide */
+#ponyPeek.swing {
+  width: 104px;
+  height: 96px;
+  transform: translateX(-50%);
+  overflow: hidden;
+  transition: opacity 80ms linear 230ms;
+}
+#ponyPeek.swing.show {
+  transform: translateX(-50%);
+  transition: opacity 120ms linear;
+}
+#ponyPeek.swing canvas {
+  width: 104px;
+  height: 96px;
+  transform: translateY(-72px);
+  transition: transform 200ms cubic-bezier(.55, 0, .9, .45) 70ms;
+}
+#ponyPeek.swing.show canvas {
+  transform: translateY(0);
+  transition: transform 460ms cubic-bezier(.3, 1.35, .5, 1);
+}
 /* Pony's composer: one rounded bar, Pony sitting on its left edge (the live canvas rises a little above it),
    its name, a hairline, then the field and Send */
 /* the empty chat: Pony alive on a lavender-lit stage, a greeting, four ideas */
@@ -1030,6 +1055,10 @@ span.ch-ava { display: inline-grid; place-items: center; }
 #peek span { overflow: hidden; text-overflow: ellipsis; }
 #notch.peeking #peek, #notch.lyrics-under #peek { opacity: 1; transition-delay: 0.12s; }
 #notch.open #peek, #notch.autohidden #peek { opacity: 0; transition-delay: 0s; }
+/* invisible under the closed notch while Pony peeks (.pony-peek-on, notch.js showPonyPeek), the strip takes no
+   pointer: the classic Pony sits under it (a click there would open the notch's page instead of chat, and a hover
+   would count as the notch's); with no peek shown the strip stays as it was */
+#notch.pony-peek-on:not(.open):not(.peeking):not(.lyrics-under) #peek { pointer-events: none; }
 /* in over a fullscreen app for a HUD (Settings → HUD → Show over fullscreen apps, notch.js notch:hudOnly): the HUD
    alone, without the song's title or lyrics under it, and without the cat */
 #notch.hud-only #peek { display: none; }

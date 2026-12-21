@@ -657,3 +657,98 @@ describe('renderMarkdown (GFM chat & live stream rendering)', () => {
     expect(pager.feed({ deltaX: 2, deltaY: 0, deltaMode: 1, now: t })).toEqual({ handled: true, dir: 1 });
   });
 });
+
+describe('peek swing placement', () => {
+  test('peekForm: notch and top island only', () => {
+    expect(K.peekForm('notch', 'bottom')).toBe(true);
+    expect(K.peekForm('island', 'top')).toBe(true);
+    expect(K.peekForm('island', 'bottom')).toBe(false);
+    expect(K.peekForm('island', 'bottom-right')).toBe(false);
+    expect(K.peekForm('drawer', 'top')).toBe(false);
+    expect(K.peekForm('hidden', 'top')).toBe(false);
+  });
+
+  test('hangs from the notch edge', () => {
+    expect(K.peekPlacement({ form: 'notch', islandAnchor: 'bottom', gap: 0, h: 32, left: 640, w: 220 })).toEqual({
+      x: 640, top: 8, edge: 32, clip: 0, rect: { x: 548, y: 32, w: 184, h: 72 }, band: { x: 490, y: 22, w: 300, h: 98 },
+    });
+  });
+
+  test('follows a floating notch', () => {
+    const p = K.peekPlacement({ form: 'notch', islandAnchor: 'bottom', gap: 12, h: 32, left: 640, w: 220 });
+    expect([p.edge, p.top, p.rect.y, p.band.y]).toEqual([44, 20, 44, 34]);
+  });
+
+  test('hangs from a top island', () => {
+    const p = K.peekPlacement({ form: 'island', islandAnchor: 'top', gap: 0, h: 36, left: 500, w: 180 });
+    expect([p.edge, p.top, p.rect.x, p.band.x, p.band.w]).toEqual([46, 22, 408, 370, 260]);
+  });
+
+  test('no peek for a bottom island or the drawer', () => {
+    for (const [form, islandAnchor] of [['island', 'bottom'], ['island', 'bottom-right'], ['drawer', 'top']]) {
+      expect(K.peekPlacement({ form, islandAnchor, gap: 0, h: 32, left: 640, w: 220 })).toBeNull();
+    }
+  });
+
+  test('ropes start behind the shortest notch, clipped above it', () => {
+    const p = K.peekPlacement({ form: 'notch', islandAnchor: 'bottom', gap: 0, h: 22, left: 640, w: 220 });
+    expect(p.clip).toBe(2);
+    expect(p.top + p.clip).toBe(p.edge - 22);
+    expect(p.top + p.clip).toBe(0);
+  });
+
+  test('a floating short notch clips the host top at the notch top', () => {
+    const p = K.peekPlacement({ form: 'notch', islandAnchor: 'bottom', gap: 12, h: 22, left: 640, w: 220 });
+    expect(p.top + p.clip).toBe(12);
+  });
+});
+
+describe('peek style', () => {
+  const base = { islandAnchor: 'bottom', gap: 0, h: 32, left: 640, w: 220, innerWidth: 820, innerHeight: 420 };
+  test('peekStyle: classic unless swing is chosen', () => {
+    expect(K.peekStyle(undefined)).toBe('classic');
+    expect(K.peekStyle({})).toBe('classic');
+    expect(K.peekStyle({ ponyPeekStyle: 'bogus' })).toBe('classic');
+    expect(K.peekStyle({ ponyPeekStyle: 'swing' })).toBe('swing');
+  });
+  test('classic peeks from the notch and every island, not the drawer', () => {
+    expect(['notch', 'island', 'drawer', 'hidden'].map(K.peekFormClassic)).toEqual([true, true, false, true]);
+  });
+  test('classic under a summoned Hidden-form notch is the notch placement', () => {
+    for (const gap of [0, 12]) {
+      expect(K.peekPlacementClassic({ ...base, form: 'hidden', gap })).toEqual(K.peekPlacementClassic({ ...base, form: 'notch', gap }));
+    }
+  });
+  test('classic under the top notch matches the beta geometry (#60)', () => {
+    expect(K.peekPlacementClassic({ ...base, form: 'notch' })).toEqual({
+      x: 640, top: 10, edge: 32, rect: { x: 598, y: 32, w: 84, h: 42 }, band: { x: 490, y: 32, w: 300, h: 68 },
+    });
+    expect([K.PEEK_CLASSIC.w, K.PEEK_CLASSIC.h]).toEqual([84, 62]); // beta's canvas (notch.css #ponyPeek)
+  });
+  test('classic follows a floating notch', () => {
+    const p = K.peekPlacementClassic({ ...base, form: 'notch', gap: 12 });
+    expect([p.edge, p.top, p.rect.y, p.band.y]).toEqual([44, 22, 44, 44]);
+  });
+  test('classic under a top island', () => {
+    const p = K.peekPlacementClassic({ ...base, form: 'island', islandAnchor: 'top', h: 36, left: 500, w: 180 });
+    expect([p.x, p.edge, p.top, p.rect.x, p.band.x]).toEqual([500, 46, 24, 458, 370]);
+  });
+  test('classic under a bottom island stays inside the window', () => {
+    const p = K.peekPlacementClassic({ ...base, form: 'island', h: 36, left: 500, w: 180 });
+    expect([p.x, p.edge, p.top]).toEqual([500, 360, 338]);
+    expect(p.band.y + p.band.h).toBeLessThanOrEqual(420);
+    expect(p.top + K.PEEK_CLASSIC.h).toBeLessThanOrEqual(420);
+  });
+  test('classic under a bottom-right island', () => {
+    const p = K.peekPlacementClassic({ ...base, form: 'island', islandAnchor: 'bottom-right', h: 36, w: 180 });
+    expect([p.x, p.edge]).toEqual([714, 360]);
+    expect(p.rect.x + p.rect.w).toBeLessThanOrEqual(820);
+  });
+  test('no classic peek for the drawer', () => {
+    expect(K.peekPlacementClassic({ ...base, form: 'drawer' })).toBeNull();
+  });
+  test('a peek click opens the chat away from the pointer only under a bottom island', () => {
+    const cases = [['notch', 'bottom'], ['hidden', 'bottom'], ['island', 'top'], ['island', 'bottom'], ['island', 'bottom-right'], ['island', undefined]];
+    expect(cases.map(([form, anchor]) => K.peekChatOpensAway(form, anchor))).toEqual([false, false, false, true, true, true]);
+  });
+});

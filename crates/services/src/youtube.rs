@@ -17,12 +17,24 @@ pub const BROWSERS: &[&str] = &[
 /// media controls (`Chrome`, or `Chrome.…` for a channel or profile) → their program.
 const WINDOWS_BROWSERS: &[(&str, &str)] = &[("Chrome", "chrome.exe"), ("MSEdge", "msedge.exe"), ("Brave", "brave.exe"), ("Vivaldi", "vivaldi.exe")];
 
-pub fn windows_browser(app_id: &str) -> Option<&'static str> {
+/// Windows: Firefox gives the system media controls an app id of its own for each install, a hash of its folder that
+/// it keeps in the registry (`firefox_ids`, from `platform::os::browser::firefox_ids`); from the Microsoft Store, its
+/// package's (`Mozilla.Firefox_…`).
+fn is_firefox(app_id: &str, firefox_ids: &[String]) -> bool {
+    firefox_ids.iter().any(|f| !f.is_empty() && f.eq_ignore_ascii_case(app_id)) || app_id.starts_with("Mozilla.Firefox_")
+}
+
+/// The browser program (`chrome.exe`, `firefox.exe`…) behind the app id a Windows media session has.
+pub fn windows_browser(app_id: &str, firefox_ids: &[String]) -> Option<&'static str> {
+    if is_firefox(app_id, firefox_ids) {
+        return Some("firefox.exe");
+    }
     WINDOWS_BROWSERS.iter().find(|(id, _)| app_id == *id || app_id.strip_prefix(id).is_some_and(|r| r.starts_with('.'))).map(|(_, exe)| *exe)
 }
 
-pub fn is_browser(bundle: &str) -> bool {
-    BROWSERS.contains(&bundle) || windows_browser(bundle).is_some()
+/// A browser video mode reads: a Mac's by bundle id, a Windows one by its media app id (`windows_browser`).
+pub fn is_browser(bundle: &str, firefox_ids: &[String]) -> bool {
+    BROWSERS.contains(&bundle) || windows_browser(bundle, firefox_ids).is_some()
 }
 
 /// Safari names a tab's title `name`, the Chromium browsers `title`.

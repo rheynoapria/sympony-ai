@@ -397,7 +397,14 @@ pub fn start(app: &AppHandle) {
                 }
                 // (an agent's hook waits here for the card's answer; the rest are tool calls)
                 let out = serde_json::from_str::<Value>(&line)
-                    .map(|req| crate::hooks::route(&app, &req, &stream).unwrap_or_else(|| serve(&app, req)))
+                    .map(|req| {
+                        // (a test build's live check: a script to run in a window, devdrive.rs)
+                        #[cfg(feature = "dev-drive")]
+                        if let Some(out) = crate::devdrive::route(&app, &req) {
+                            return out;
+                        }
+                        crate::hooks::route(&app, &req, &stream).unwrap_or_else(|| serve(&app, req))
+                    })
                     .unwrap_or_else(|_| json!({"ok": false, "text": "bad request"}));
                 let mut s = &stream;
                 let _ = writeln!(s, "{out}");
@@ -491,7 +498,10 @@ pub fn hook(agent: &str, event: &str) {
     let Ok(mut s) = UnixStream::connect(&sock) else { return };
     let _ = s.set_read_timeout(Some(Duration::from_secs(75)));
     let ppid = platform::process::parent_pid();
-    if writeln!(s, "{}", json!({"type": "hook", "agent": agent, "event": event, "payload": payload, "ppid": ppid})).is_err() {
+    // (on Windows the agent runs a hook through a shell that's gone by the time its card is answered: the line of
+    // parents is taken now, while it's all there, for Open to find the agent's app in)
+    let up = if cfg!(windows) { platform::process::ancestors(ppid, 20) } else { vec![] };
+    if writeln!(s, "{}", json!({"type": "hook", "agent": agent, "event": event, "payload": payload, "ppid": ppid, "up": up})).is_err() {
         return;
     }
     let mut line = String::new();

@@ -493,6 +493,7 @@
  "waveStyle": "tide",
  "ponyFace": true,
  "ponyPeek": true,
+ "ponyPeekStyle": "classic",
  "ponyShape": "Classic",
  "ponyColor": "Lavender",
  "ponyName": "Pony",
