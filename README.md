@@ -45,7 +45,7 @@ Most desktop notch utilities stop at media controls or file shelves. **Sympony**
 
 ## ✨ Meet Pony — Your Notch AI Companion
 
-**Pony** lives right inside your desktop notch — or detached in a resizable **Floating Pony Chat** companion window — with expressive moods, streaming answers, collapsible thinking timelines, and mid-run steering, without vendor lock-in.
+**Pony** lives right inside your desktop notch — peeking below in **Classic** or interactive **Swing** style, or detached in a resizable **Floating Pony Chat** companion window — with expressive moods, streaming answers, collapsible thinking timelines, and mid-run steering, without vendor lock-in.
 
 <table>
 <tr>
@@ -121,7 +121,7 @@ Sympony is designed from day one as a **multi-platform desktop notch** using cle
 | Platform | Status | Backend & Packaging |
 |---|---|---|
 | **macOS** *(11.0+, Apple Silicon)* | ✅ **Stable & Beta** | Native `objc2` FFI, Accessibility, CoreAudio, Apple Vision OCR, Metal STT, Developer ID Signed & Notarized `.dmg` + In-App Auto-Updater (`darwin-aarch64`) |
-| **Windows** *(Windows 10/11, x64)* | ✅ **Stable & Beta** | Native Win32/WinRT notch, Fullscreen DWM Cloak & AppBar strip, per-monitor DPI, GSMTC media + YouTube video/PiP, Core Audio, WMI brightness, Wi-Fi (`wlanapi`), Bluetooth audio, Color Picker, System/Notifications/Calendar/Radio/Voice, Pony Eyes & Hands (UI Automation + Vision/OCR) & Commands/Files (Git Bash/PowerShell), Drop Actions, Shelf Share/Drag & Thumbnails, Backup, Skills, Launch at Login, NSIS `.exe` installer + Auto-Updater (`windows-x86_64`) |
+| **Windows** *(Windows 10/11, x64)* | ✅ **Stable & Beta** | Native Win32/WinRT notch, Fullscreen DWM Cloak & frosted/app-coloured AppBar strip, per-monitor DPI, GSMTC media + YouTube video/PiP (Chrome, Edge, Brave, Vivaldi & **Firefox**), Core Audio, WMI brightness, Wi-Fi (`wlanapi`), Bluetooth audio, Color Picker, System/Notifications (with pictures & Telegram hint)/Calendar (incl. New Outlook)/Radio/Voice, Pony Eyes & Hands (UI Automation + Vision/OCR) & Commands/Files (Git Bash/PowerShell), Drop Actions, Shelf Share/Drag & Thumbnails, Backup, Skills, Launch at Login, NSIS `.exe` installer + Auto-Updater (`windows-x86_64`) |
 | **Linux** *(Wayland / X11)* | 🚧 **Planned** | Shared `crates/services` & `crates/voice` ready; implementing `crates/platform` Linux backend + `.deb` / `.rpm` / `.AppImage` |
 
 Contributions toward the **Linux** `crates/platform` backend and ongoing cross-platform polish are very welcome!
@@ -246,7 +246,7 @@ bun test ./frontend/tests
 
 Special thanks to everyone helping bring Sympony to every desktop:
 
-- **Ery Rivaldi ([@mrerren](https://github.com/mrerren))** — **Windows Port & Floating Video Mode** (`crates/platform` Win32/WinRT backend, per-monitor DPI notch, Fullscreen DWM Cloak & AppBar strip, GSMTC Music & YouTube video tracking, Floating PiP video window, Control Center Sound/Wi-Fi/Bluetooth/Brightness/Focus/Color Picker, System/Notifications/Calendar/Radio/Voice, Pony Eyes & Hands + Commands & Files, Drop Actions, Shelf Share/Drag & Thumbnails, Backup, Skills, AI CLI PATH, Launch at Login, and WebView2 fixes).
+- **Ery Rivaldi ([@mrerren](https://github.com/mrerren))** — **Windows Port, Floating Video Mode & Pony Peek Swing** (`crates/platform` Win32/WinRT backend, per-monitor DPI notch, Fullscreen DWM Cloak & frosted/app-coloured AppBar strip, GSMTC Music & YouTube video tracking across Chromium & Firefox, Floating PiP video window, Control Center Sound/Wi-Fi/Bluetooth/Brightness/Focus/Color Picker, System/Notifications with pictures/Calendar & New Outlook/Radio/Voice, Pony Eyes & Hands + Commands & Files, Drop Actions, Shelf Share/Drag & Thumbnails, Backup, Skills, AI CLI PATH, Launch at Login, WebView2 fixes, and Pony Peek Swing).
 
 ---
 
