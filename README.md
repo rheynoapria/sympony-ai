@@ -116,7 +116,7 @@ Swipe, scroll, or pick from the floating menu notch to switch across built-in an
 
 ## 🎨 Custom Widgets & Animated OLED Companions
 
-Go beyond the 25 built-in modules by creating your own local OLED notch widgets and interactive desktop pets — **with zero coding and zero risk to built-in modules** (currently shipping in Beta `v0.3.0-beta.1+` for macOS & Windows):
+Go beyond the 25 built-in modules by creating your own local OLED notch widgets and interactive desktop pets — **with zero coding and zero risk to built-in modules** (available across macOS & Windows in `v0.3.0+`):
 
 <table>
 <tr>

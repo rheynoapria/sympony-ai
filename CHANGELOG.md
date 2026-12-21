@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-21
+
+### Added
+
+- **Custom Widgets & Declarative OLED Animation Engine (`#72`):** Build and install your own local OLED notch widgets and interactive desktop pets (like **Mochi Pet** Tamagotchi, **Daily Habits**, and **Crypto Pulse**) with zero coding and zero risk to built-in modules. Powered by a zero-`eval()` declarative engine (`crates/services/src/custom_modules.rs`, `frontend/modules/custom.js`) with Retina `<canvas>` pixel-art & whitelisted SVG sprites, 8 GPU-composited motion presets (`walk`, `bounce`, `float`, `breathe`, `wiggle`, `spin`, `pulse`, `shake`), stage-anchored particle bursts (`hearts`, `sparkles`, `stars`, `confetti`, `zzz`, `water`), compound `multi` actions, passive local `tick`, `threshold` pipe, `barChart`, `tabs`, closed-notch Live Activity pills (`view.pill`), SSRF-safe HTTPS proxy with explicit per-domain approvals, OS Keychain secret bindings, `.symponypack.json` shareable export/import, and backup disarm hardening.
+- **Dedicated `Settings → Custom Modules` Studio & Live Widget Preview (`#72`):** Top-level **Custom Modules** sidebar studio in Settings to preview and interact with custom widgets and starter templates across **Dashboard**, **Full Notch**, and simulated MacBook **Closed Pill (`view.pill`)** modes, configure schema-driven settings & HTTPS domain permissions, and pin any widget to the closed notch.
+- **Pony Creator Mode, Unified Composer Mode Selector & Inline Chat Images (`#72`):** Compact `Chat` / `Creator` / `Auto UI` popover selector in Notch & Floating Chat, live interactive OLED widget previews inside Pony Chat turns & approval cards, and XSS-safe inline image rendering (`https://`, raster `data:image/*`, and local macOS/Windows image paths) with a Quick Look Lightbox.
+- **Pony Peek Style: Classic & Swing (`#76`):** New *Settings → Pony Assistant → Appearance → Peek style* option across macOS and Windows letting Pony hang on an interactive pendulum swing pushed by the cursor and reacting to moods, while Classic now also peeks under every Island with race-free `peekHit` hover isolation (`#60`).
+- **Windows Full Desktop Parity — Phases 2 & 3 (`#36`, `#37`, `#38`, `#44`, `#63`, `#64`, `#65`, `#67`, `#68`, `#69`, `#70`, `#71`):** Pony Commands & Files (Git Bash / PowerShell + Windows Job Objects & secret-path guards), Drop Actions (Zip/Extract/Convert/Copy/Move/Eject), Shelf Share & Drag Out, Picture Thumbnails (Shelf & Clipboard), pure-Rust Backup Export/Import, Pony Skills import/export/delete, YouTube Video Mode in **Firefox**, frosted & app-coloured *Keep windows below* AppBar strip, notification pictures & Telegram hint, New Outlook *Open Calendar* & Windows platform helpers, and onboarding DWM cloak.
+
+### Fixed
+
+- **Windows Reliability, Startup & AI CLI Resolution (`#39`, `#43`, `#55`, `#57`, `#59`, `#66`, `#71`, `#72`, `#73`):** AI CLI PATH resolution & slow cold-start handling (Claude Code, Codex, Gemini CLI, MCP servers), Windows Launch at Login (`HKCU\...\Run` synced with Task Manager), YouTube Floating Video error retry (`NotchKit.ytErrorKind`), Classic Settings `"this PC"` wording, Windows local image paths in Pony Chat & retry-hardened atomic state writes, `release/build.sh` / `bump-version.sh` & Windows CI `sherpa-onnx` DLL cache healing.
+
+### Credits
+
+- Huge thanks to **Ery Rivaldi ([@mrerren](https://github.com/mrerren))** for delivering complete Windows Parity (Phases 2 & 3 — Commands & Files, Drop Actions, Shelf Share/Drag, Backup, Thumbnails, Skills, AI CLI PATH, Launch at Login, Firefox YouTube video mode, frosted/app-coloured AppBar strip, notification pictures, New Outlook Open Calendar, CI/build fixes) and the cross-platform **Pony Peek Swing** style.
+
 ## [0.3.0-beta.2] - 2026-12-21
 
 ### Added
@@ -203,7 +221,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Voice V1:** On-device Indonesian-first hybrid STT (`Zipformer2-id` live partials + `Qwen3-ASR` Metal final pass) with deterministic KBBI/phonetic post-processing and custom user dictionary.
 - **Security Hardening:** Per-turn taint tracking (including YOLO mode), home-anchored secret & shell-profile protection, `0600`/`0700` data permissions, Hardened Runtime, backup disarming, SSRF-safe redirects, and scrubbed stdio MCP environments.
 
-[Unreleased]: https://github.com/rheynoapria/sympony-ai/compare/v0.3.0-beta.2...HEAD
+[Unreleased]: https://github.com/rheynoapria/sympony-ai/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/rheynoapria/sympony-ai/compare/v0.3.0-beta.2...v0.3.0
 [0.3.0-beta.2]: https://github.com/rheynoapria/sympony-ai/compare/v0.3.0-beta.1...v0.3.0-beta.2
 [0.3.0-beta.1]: https://github.com/rheynoapria/sympony-ai/compare/v0.2.0...v0.3.0-beta.1
 [0.2.0]: https://github.com/rheynoapria/sympony-ai/compare/v0.1.0...v0.2.0
