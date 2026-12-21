@@ -207,6 +207,75 @@
     return 'idle';
   }
 
+  // Pony on a swing under the closed notch: canvas size, px hidden behind the
+  // notch edge, mouse-capture margin each side, extra approach depth under the seat.
+  const PEEK_SWING = { w: 104, h: 96, hidden: 24, reach: 40, band: 16 };
+
+  function peekForm(form, islandAnchor) {
+    if (form === 'notch') return true;
+    return form === 'island' && islandAnchor === 'top';
+  }
+
+  function peekPlacement({ form, islandAnchor, gap, h, left, w } = {}) {
+    if (!peekForm(form, islandAnchor)) return null;
+    const edge = form === 'notch' ? gap + h : 10 + h;
+    const rectW = PEEK_SWING.w + 2 * PEEK_SWING.reach;
+    const rectH = PEEK_SWING.h - PEEK_SWING.hidden;
+    const bandH = rectH + PEEK_SWING.band + 10;
+    return {
+      x: left,
+      top: edge - PEEK_SWING.hidden,
+      edge,
+      // px of the host's top that sit above the notch/island top edge (edge - h): clip them (notches under hidden px)
+      clip: Math.max(0, PEEK_SWING.hidden - h),
+      rect: { x: left - PEEK_SWING.w / 2 - PEEK_SWING.reach, y: edge, w: rectW, h: rectH },
+      band: { x: left - w / 2 - PEEK_SWING.reach, y: edge - 10, w: w + 2 * PEEK_SWING.reach, h: bandH },
+    };
+  }
+
+  // Classic peek (beta's, as #60 made it: 84×62, paws on the notch's rim), measured from the real notch/island edge.
+  // Island offsets mirror layout() in notch.js (iy: 10 from top, 60 from bottom; ix: 16 from right).
+  // Canvas size (w × h, as PEEK_SWING), px hidden behind the notch, the mouse rect's height and how far it reaches up,
+  // and the near band's reach each side, rise and height (kept inside the window under a bottom island).
+  const PEEK_CLASSIC = { w: 84, h: 62, hidden: 22, rectH: 42, rectUp: 0, reach: 40, bandUp: 0, bandH: 68 };
+  const ISLAND_CLASSIC = { top: 10, bottom: 60, right: 16 };
+
+  function peekStyle(settings) {
+    return settings && settings.ponyPeekStyle === 'swing' ? 'swing' : 'classic';
+  }
+
+  // the Hidden form only shows summoned, laid out as the top notch (beta peeked there too): placed like 'notch'
+  function peekFormClassic(form) {
+    return form === 'notch' || form === 'island' || form === 'hidden';
+  }
+
+  // Under a bottom or bottom-right island the notch opens upward, away from a pointer on the peek below it (hovering a
+  // peek never opens the notch, #60; a click on one opens the chat there)
+  function peekChatOpensAway(form, islandAnchor) {
+    return form === 'island' && islandAnchor !== 'top';
+  }
+
+  function peekPlacementClassic({ form, islandAnchor, gap, h, left, w, innerWidth, innerHeight } = {}) {
+    if (!peekFormClassic(form)) return null;
+    const island = form === 'island';
+    const edge = island
+      ? (islandAnchor === 'top' ? ISLAND_CLASSIC.top : innerHeight - ISLAND_CLASSIC.bottom - h) + h
+      : gap + h;
+    const x = island && islandAnchor === 'bottom-right' ? innerWidth - ISLAND_CLASSIC.right - w / 2 : left;
+    return {
+      x,
+      top: edge - PEEK_CLASSIC.hidden,
+      edge,
+      rect: { x: x - PEEK_CLASSIC.w / 2, y: edge - PEEK_CLASSIC.rectUp, w: PEEK_CLASSIC.w, h: PEEK_CLASSIC.rectH },
+      band: {
+        x: x - w / 2 - PEEK_CLASSIC.reach,
+        y: edge - PEEK_CLASSIC.bandUp,
+        w: w + 2 * PEEK_CLASSIC.reach,
+        h: Math.min(PEEK_CLASSIC.bandH, (innerHeight || Infinity) - (edge - PEEK_CLASSIC.bandUp)),
+      },
+    };
+  }
+
   function voiceBars(rmsHistory, n = 24) {
     const count = Math.max(1, Number(n) || 24);
     const floor = 0.08;
@@ -263,6 +332,17 @@
   // (stateMs: how long it has been in this state; buffering longer than 0.6 s shows YouTube's spinner and title)
   function ytCover(state, playedMs, stateMs = 0) {
     return state === 2 || state === 0 || state === 5 || state === -1 || playedMs < 2500 || (state === 3 && stateMs > 600);
+  }
+
+  // what a YouTube player error (its onError code) means: 'blocked' when the video may not play outside YouTube
+  // (101 and 150: its owner doesn't allow embedding; 153: YouTube refused the page embedding it), 'gone' when it
+  // doesn't exist or is private (100), else 'retry': a passing failure (2 a request YouTube didn't take, 5 the HTML5
+  // player), worth loading the video once more
+  function ytErrorKind(code) {
+    const c = Number(code);
+    if (c === 101 || c === 150 || c === 153) return 'blocked';
+    if (c === 100) return 'gone';
+    return 'retry';
   }
 
   // play/pause from what the player reports (state), not from the last command sent: YouTube may drop a pause sent
@@ -529,7 +609,30 @@
       return hold(`<code>${escMdHtml(trimmed)}</code>`);
     });
 
-    // 2. Protect backslash-escaped punctuation (\*, \_, \~, \`, \|, \[, \])
+    const isSafeDataImageUrl = (u) => /^data:image\/(png|jpe?g|gif|webp|bmp);base64,[a-z0-9+/=\s]+$/i.test(String(u || '').trim());
+    const isLocalImagePath = (u) => {
+      const t = String(u || '').trim();
+      if (!t || /(?:^|[\\/])\.\.(?:[\\/]|$)/.test(t)) return false;
+      const isLoc = /^file:\/\/\//i.test(t) || t.startsWith('/') || /^~[\\/]/.test(t) || /^[A-Za-z]:[\\/]/.test(t);
+      return isLoc && /\.(png|jpe?g|gif|webp|bmp)(?:[?#][^\s]*)?$/i.test(t);
+    };
+
+    // 2. Markdown images ![alt](src "title") BEFORE backslash-escape so Windows paths (C:\Users\...\img_1.png) stay intact
+    s = s.replace(/(^|[^\\])!\[([^\]\n]*)\]\((<[^>\n]+>|(?:[^()\s]+|\([^()\s]*\))+)(?:\s+"([^"\n]*)")?\)/g, (m, pre, alt, rawSrc, title) => {
+      const src = rawSrc.startsWith('<') && rawSrc.endsWith('>') ? rawSrc.slice(1, -1).trim() : rawSrc.trim();
+      const altEsc = escMdHtml(alt);
+      const cap = (title || alt || '').trim();
+      const capHtml = cap ? `<figcaption class="md-img-cap">${escMdHtml(cap)}</figcaption>` : '';
+      if (isSafeHttpUrl(src) || isSafeDataImageUrl(src)) {
+        return pre + hold(`<figure class="md-img-wrap"><img class="md-img" src="${escMdHtml(src)}" alt="${altEsc}" loading="lazy" referrerpolicy="no-referrer" data-img-src="${escMdHtml(src)}">${capHtml}</figure>`);
+      }
+      if (isLocalImagePath(src)) {
+        return pre + hold(`<figure class="md-img-wrap loading" data-local-img="${escMdHtml(src)}" data-img-alt="${altEsc}"><img class="md-img" alt="${altEsc}" hidden><span class="md-img-skel">Loading image…</span>${capHtml}</figure>`);
+      }
+      return m;
+    });
+
+    // 2.5. Protect backslash-escaped punctuation (\*, \_, \~, \`, \|, \[, \], \!)
     s = s.replace(/\\([\\`*_{}\[\]()#+\-.!|~>])/g, (m, ch) => hold(escMdHtml(ch)));
 
     // 3. Markdown links [label](https://...) — only allow http/https URLs (supports balanced parens in URLs)
@@ -933,11 +1036,20 @@
     waveTune,
     agentBundle,
     ponyMood,
+    PEEK_SWING,
+    peekForm,
+    peekPlacement,
+    PEEK_CLASSIC,
+    peekStyle,
+    peekFormClassic,
+    peekChatOpensAway,
+    peekPlacementClassic,
     voiceBars,
     ytView,
     ytSync,
     ytLead,
     ytCover,
+    ytErrorKind,
     ytCommand,
     ytGrace,
     isClockActivity,

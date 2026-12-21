@@ -121,11 +121,16 @@ test("every Pony Assistant key is registered in SECTION_KEYS.ai", () => {
     "ponySkillsOff",
     "ponyFace",
     "ponyPeek",
+    "ponyPeekStyle",
     "ponyShape",
     "ponyColor",
   ];
   const missing = required.filter((k) => !aiKeys.has(k));
   assert.deepEqual(missing, []);
+});
+
+test("the Pony peek style defaults to classic", () => {
+  assert.equal(defaults.ponyPeekStyle, "classic");
 });
 
 test("every Voice key is registered in SECTION_KEYS.voice", () => {

@@ -1,5 +1,6 @@
 //! Sympony's services: what `svc(name, method, ...args)` and the commands do, written against `platform`.
 pub mod adhan;
+pub mod archive;
 pub mod agents;
 pub mod askai;
 pub mod brain;
@@ -10,6 +11,8 @@ pub mod bookmarks;
 pub mod clipboard;
 pub mod colorpick;
 pub mod codemode;
+pub mod custom_modules;
+pub mod devdrive;
 pub mod exec;
 pub mod eyes;
 pub mod feed;

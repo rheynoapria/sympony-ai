@@ -19,7 +19,15 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-exec python3 -I - "$@" <<'PY'
+# (on Windows, python3 can be the Microsoft Store's alias, which only prints "Python was not found": take one that runs,
+# as release/build.sh does)
+PYTHON=""
+for c in python3 python; do
+  if command -v "$c" >/dev/null && "$c" -c '' 2>/dev/null; then PYTHON=$(command -v "$c"); break; fi
+done
+if [ -z "$PYTHON" ]; then echo "ERROR: Python 3 is needed to check or bump the version" >&2; exit 1; fi
+
+exec "$PYTHON" -I - "$@" <<'PY'
 import datetime
 import json
 import re

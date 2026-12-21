@@ -52,21 +52,36 @@ fn pick_two_without_match_is_none() {
 
 #[test]
 fn browsers_only() {
-    assert!(is_browser("com.brave.Browser") && is_browser("com.apple.Safari"));
-    assert!(!is_browser("com.spotify.client") && !is_browser("com.apple.Music"));
+    assert!(is_browser("com.brave.Browser", &[]) && is_browser("com.apple.Safari", &[]));
+    assert!(!is_browser("com.spotify.client", &[]) && !is_browser("com.apple.Music", &[]));
 }
 
 #[test]
 fn windows_browsers_by_their_media_app_id() {
-    assert_eq!(windows_browser("Chrome"), Some("chrome.exe"));
-    assert_eq!(windows_browser("Chrome.BETA"), Some("chrome.exe"));
-    assert_eq!(windows_browser("MSEdge"), Some("msedge.exe"));
-    assert!(is_browser("Chrome") && is_browser("MSEdge"));
+    assert_eq!(windows_browser("Chrome", &[]), Some("chrome.exe"));
+    assert_eq!(windows_browser("Chrome.BETA", &[]), Some("chrome.exe"));
+    assert_eq!(windows_browser("MSEdge", &[]), Some("msedge.exe"));
+    assert!(is_browser("Chrome", &[]) && is_browser("MSEdge", &[]));
     // not a browser here: Spotify, Media Player, and macOS bundle ids that merely contain a browser's name
     for id in ["Spotify.exe", "Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic", "ChromeCast", "com.google.Chrome", "com.operasoftware.Opera"] {
-        assert_eq!(windows_browser(id), None, "{id}");
+        assert_eq!(windows_browser(id, &[]), None, "{id}");
     }
-    assert!(!is_browser("Spotify.exe"));
+    assert!(!is_browser("Spotify.exe", &[]));
+}
+
+#[test]
+fn firefox_by_the_app_id_its_install_keeps_in_the_registry() {
+    // (Firefox 161's media session, installed in Program Files: the id under Mozilla\Firefox\TaskBarIDs)
+    let ids = vec!["308046B0AF4A39CB".to_string()];
+    assert_eq!(windows_browser("308046B0AF4A39CB", &ids), Some("firefox.exe"));
+    assert_eq!(windows_browser("308046b0af4a39cb", &ids), Some("firefox.exe"));
+    assert!(is_browser("308046B0AF4A39CB", &ids));
+    // the same id with no Firefox installed that keeps it, another app's hash, an empty registry value
+    assert_eq!(windows_browser("308046B0AF4A39CB", &[]), None);
+    assert_eq!(windows_browser("6D809377D49D6D9E", &ids), None);
+    assert_eq!(windows_browser("", &[String::new()]), None);
+    // from the Microsoft Store: its package's id
+    assert_eq!(windows_browser("Mozilla.Firefox_n80bbvh6b1yt2!App", &[]), Some("firefox.exe"));
 }
 
 #[test]

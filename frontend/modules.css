@@ -672,13 +672,18 @@
 }
 :is(.ch-msg .bub, .ch-live, .cb-body) .md-table th,
 :is(.ch-msg .bub, .ch-live, .cb-body) .md-table td {
-  padding: 5.5px 9px; text-align: start; vertical-align: top;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.075);
+  padding: 6px 10px; text-align: start; vertical-align: top;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.065);
   overflow-wrap: normal; word-break: normal;
 }
 :is(.ch-msg .bub, .ch-live, .cb-body) .md-table th + th,
 :is(.ch-msg .bub, .ch-live, .cb-body) .md-table td + td {
-  border-inline-start: 1px solid rgba(255, 255, 255, 0.065);
+  border-inline-start: 0;
+}
+:is(.ch-msg .bub, .ch-live, .cb-body) .md-table td code {
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-variant-numeric: tabular-nums;
 }
 :is(.ch-msg .bub, .ch-live, .cb-body) .md-table thead th {
   font-size: 10.8px; font-weight: 700; color: var(--text); white-space: nowrap;
@@ -1578,3 +1583,134 @@ button.tlp-cd.off i { color: inherit; }
   box-shadow: var(--glass-rim-hi);
 }
 #notch[data-look="glass"] .tlp-area textarea::selection { background: rgba(78, 136, 255, 0.74); color: #fff; }
+
+/* Custom Modules OLED styles moved to shared frontend/custom-modules.css */
+
+/* ================================================================== Pony Chat Inline Images & Lightbox */
+#page-chat .md-img-wrap {
+  margin: 8px 0; display: flex; flex-direction: column; gap: 5px; max-width: 100%;
+}
+#page-chat .md-img-stage {
+  position: relative; width: fit-content; max-width: 100%;
+  border-radius: 12px; overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .10);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .07);
+}
+#page-chat .md-img {
+  display: block; max-width: 100%; max-height: 220px; width: auto; height: auto;
+  object-fit: contain; cursor: zoom-in;
+  background: rgba(255, 255, 255, .03);
+  transition: transform .22s ease;
+}
+#page-chat .md-img-stage:hover .md-img { transform: scale(1.012); }
+#page-chat .md-img-zoom {
+  position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  background: rgba(8, 9, 13, .62); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  color: rgba(255, 255, 255, .82); font-size: 11px; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center; cursor: zoom-in;
+  opacity: .72; transition: opacity .16s ease, background .16s ease, transform .16s ease;
+}
+#page-chat .md-img-stage:hover .md-img-zoom { opacity: 1; background: rgba(14, 16, 22, .82); transform: scale(1.04); }
+.fc-shell #page-chat .md-img, .floating-chat-shell #page-chat .md-img { max-height: 360px; }
+#page-chat .md-img-cap {
+  font-size: 10.5px; color: var(--dim); padding: 0 2px; line-height: 1.3;
+}
+#page-chat .md-img-skel {
+  display: inline-flex; align-items: center; gap: 6px; padding: 10px 12px;
+  border-radius: 10px; background: rgba(255, 255, 255, .05); border: 1px dashed rgba(255, 255, 255, .14);
+  font-size: 11px; color: var(--dim); width: fit-content;
+}
+#page-chat .md-img-err {
+  display: inline-flex; align-items: center; gap: 8px; padding: 7px 10px;
+  border-radius: 9px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .1);
+  font-size: 11px; color: var(--dim); width: fit-content; max-width: 100%;
+}
+#page-chat .md-img-open {
+  border: 0; border-radius: 6px; padding: 2px 7px; font-size: 10.5px; font-weight: 600;
+  background: rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .9); cursor: pointer;
+}
+#page-chat .md-img-open:hover { background: rgba(255, 255, 255, .18); }
+
+@keyframes chLbIn {
+  from { opacity: 0; transform: scale(.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+.ch-lightbox {
+  position: fixed; inset: 0; z-index: 99999;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px; background: rgba(4, 5, 8, .88); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+}
+.ch-lb-frame {
+  display: inline-flex; flex-direction: column; align-items: stretch; gap: 10px;
+  max-width: min(92vw, 920px); width: fit-content;
+  animation: chLbIn .18s cubic-bezier(.16, 1, .3, 1) both;
+}
+.ch-lb-bar {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.ch-lb-cap {
+  font-size: 12.5px; font-weight: 550; color: rgba(255, 255, 255, .88);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ch-lb-acts { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.ch-lb-btn {
+  border: 1px solid rgba(255, 255, 255, .16); border-radius: 8px; padding: 4px 10px;
+  background: rgba(255, 255, 255, .1); color: #fff; font-size: 11px; font-weight: 600; cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+.ch-lb-btn:hover { background: rgba(255, 255, 255, .2); }
+.ch-lb-ghost {
+  background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .11); color: rgba(255, 255, 255, .82);
+}
+.ch-lb-close {
+  width: 28px; height: 28px; padding: 0; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 16px; line-height: 1;
+}
+.ch-lb-img {
+  display: block; max-width: min(92vw, 920px); max-height: 76vh; width: auto; height: auto;
+  object-fit: contain; border-radius: 14px;
+  box-shadow: 0 32px 84px rgba(0, 0, 0, .82), 0 0 0 1px rgba(255, 255, 255, .11);
+}
+.ch-lb-foot {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding-top: 2px;
+}
+.ch-lb-hint {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: rgba(255, 255, 255, .52);
+}
+.ch-lb-hint kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; font-weight: 600;
+  padding: 1px 6px; border-radius: 5px;
+  background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14);
+  color: rgba(255, 255, 255, .82);
+}
+
+/* Live Interactive OLED Preview inside Pony Chat bubble / approval card */
+.ch-cm-preview {
+  margin: 8px 0; border-radius: 16px; overflow: hidden;
+  background: #090a0d;
+  border: 1px solid rgba(255, 255, 255, .11);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .48), inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+.ch-cmp-hd {
+  display: flex; align-items: center; gap: 6px; padding: 6px 11px;
+  background: rgba(255, 255, 255, .04); border-bottom: 1px solid rgba(255, 255, 255, .07);
+  font-size: 10.5px; color: rgba(255, 255, 255, .75);
+}
+.ch-cmp-dot {
+  width: 6px; height: 6px; border-radius: 50%; background: #30d158;
+  box-shadow: 0 0 8px rgba(48, 209, 88, .75); flex-shrink: 0;
+}
+.ch-cmp-hd b { color: #f5f5f7; font-weight: 650; }
+.ch-cmp-meta { color: rgba(255, 255, 255, .52); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-cmp-hint {
+  margin-inline-start: auto; font-size: 9.5px; font-weight: 600; padding: 1px 6px; border-radius: 999px;
+  background: rgba(56, 189, 248, .15); color: #7dd3fc; flex-shrink: 0;
+}
+.ch-cmp-stage {
+  padding: 12px 14px; min-height: 92px;
+  display: flex; justify-content: center;
+}
+.ch-cmp-stage > .cm-root { width: 100%; max-width: 340px; height: auto; }

@@ -51,12 +51,23 @@ struct Yt {
     slot: Mutex<Slot>,
 }
 
+/// The app ids Firefox's installs give Windows' media controls (`services::youtube::windows_browser`).
+#[cfg(windows)]
+fn firefox_ids() -> Vec<String> {
+    platform::os::browser::firefox_ids()
+}
+
+#[cfg(not(windows))]
+fn firefox_ids() -> Vec<String> {
+    Vec::new()
+}
+
 /// Adds `video` (the id, or null) to the media about to be sent; starts a lookup when one is due.
 pub fn fill(app: &AppHandle, m: &mut Value) {
     m["video"] = Value::Null;
     let Some(y) = app.try_state::<Yt>() else { return };
     let bid = m["app"].as_str().unwrap_or("").to_string();
-    if m["active"] != true || !services::youtube::is_browser(&bid) || !app.state::<App>().settings.bool_or("ytVideo", true)
+    if m["active"] != true || !services::youtube::is_browser(&bid, &firefox_ids()) || !app.state::<App>().settings.bool_or("ytVideo", true)
         || y.denied.lock().unwrap().as_deref() == Some(&bid)
     {
         return;
@@ -181,7 +192,7 @@ fn tabs(app: &AppHandle, bid: &str, _title: &str, _artist: &str) -> Option<Vec<(
 /// results, up to 3 times (5 s apart) when its answer had none (a consent page, a redirect loop, a "try later").
 #[cfg(windows)]
 fn tabs(app: &AppHandle, bid: &str, title: &str, artist: &str) -> Option<Vec<(String, String)>> {
-    let exe = services::youtube::windows_browser(bid)?;
+    let exe = services::youtube::windows_browser(bid, &firefox_ids())?;
     let front = platform::os::browser::addresses(exe, &|t| services::youtube::names(t, title));
     if front.iter().any(|(u, _)| services::youtube::video_id(u).is_some()) {
         return Some(front);
@@ -382,7 +393,7 @@ pub fn register(reg: &mut services::Registry, app: &AppHandle) {
     let h = app.clone();
     reg.add("yt.status", Box::new(move |_, _| {
         let last = h.state::<crate::media::Media>().last();
-        let bid = last["app"].as_str().filter(|b| services::youtube::is_browser(b)).map(String::from);
+        let bid = last["app"].as_str().filter(|b| services::youtube::is_browser(b, &firefox_ids())).map(String::from);
         let st = bid.as_deref().map(|b| automation::status(b, false));
         Ok(json!({ "browser": bid, "automation": st }))
     }));

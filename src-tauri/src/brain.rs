@@ -569,6 +569,9 @@ pub fn ask(app: &AppHandle, turns: &[Value], images: &[String], system: &str, se
                 let v = call(app, "POST", "/v1/fetch", Some(&json!({"url": url, "max_characters": 12000})), 60)?;
                 return Ok(services::brain::page_text(&v));
             }
+            if crate::mcp::tool_taints_turn(name) {
+                mark_taint(&mut after_web);
+            }
             let (kind, a) = services::tools::to_action(name, args)?;
             let v = crate::mcp::serve(app, json!({"token": token, "session": session.unwrap_or(""), "kind": kind, "args": a}));
             let text = v["text"].as_str().or(v["error"].as_str()).unwrap_or("").to_string();
@@ -811,12 +814,9 @@ fn small(app: &AppHandle, system: &str, user: &str) -> Result<String, String> {
 }
 
 
+/// This computer as Sympony AI lists its signed-in devices: "Ery-PC (windows)".
 fn device_name() -> String {
-    let name = std::process::Command::new("/usr/sbin/scutil").args(["--get", "ComputerName"]).output().ok()
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .filter(|n| !n.is_empty())
-        .unwrap_or_else(|| "this computer".into());
-    format!("{name} ({})", std::env::consts::OS)
+    format!("{} ({})", platform::os::system::computer_name(), std::env::consts::OS)
 }
 
 /// The browser sign-in to Sympony AI (OAuth code + PKCE, loopback): the key it gives this device is kept as a secret.

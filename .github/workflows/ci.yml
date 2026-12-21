@@ -87,6 +87,12 @@ jobs:
         run: |
           if [ ! -d target/sherpa-onnx-prebuilt ] || [ -z "$(find target/sherpa-onnx-prebuilt -name 'sherpa-onnx-c-api.lib' 2>/dev/null)" ]; then
             rm -rf target/sherpa-onnx-prebuilt target/*/build/sherpa-onnx-sys* target/*/.fingerprint/sherpa-onnx-sys* target/*/deps/libsherpa_onnx_sys*
+          elif [ -d target/debug/build ] && [ ! -f target/debug/sherpa-onnx-c-api.dll ]; then
+            # (rust-cache keeps sherpa-onnx-sys's build script as done but not the DLLs it copied next to the binaries, so
+            # with a warm cache the voice tests can't start: STATUS_DLL_NOT_FOUND. Put them back from the prebuilt cache)
+            mkdir -p target/debug/examples
+            find target/sherpa-onnx-prebuilt -name '*.dll' -exec cp {} target/debug/ \; -exec cp {} target/debug/examples/ \;
+            ls target/debug/*.dll
           fi
       - name: Rust workspace check (tests and examples too)
         run: cargo check --workspace --all-targets

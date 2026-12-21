@@ -176,6 +176,25 @@ function PonyAppearance({
           </SettingsRow>
         </div>
 
+        <div className="py-3" data-k="ponyPeekStyle">
+          <SettingsRow
+            label={t("Peek style")}
+            description={t("Classic: Pony peeks from under the notch. Swing: Pony sits on a swing and plays with your cursor.")}
+          >
+            <SegmentedControl
+              size="sm"
+              aria-label={t("Peek style")}
+              disabled={settings.ponyPeek === false}
+              value={settings.ponyPeekStyle === "swing" ? "swing" : "classic"}
+              onValueChange={(v) => void set({ ponyPeekStyle: v })}
+              options={[
+                { value: "classic", label: t("Classic") },
+                { value: "swing", label: t("Swing") },
+              ]}
+            />
+          </SettingsRow>
+        </div>
+
         <div className="py-3" data-k="ponyShape">
           <SettingsRow label={t("Shape")}>
             <div className="flex flex-wrap justify-end gap-1.5">

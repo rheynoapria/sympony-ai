@@ -6,6 +6,9 @@ mod brain;
 mod calendar;
 mod clipboard;
 mod colorpick;
+mod custom_modules;
+#[cfg(feature = "dev-drive")]
+mod devdrive;
 mod background;
 mod backup;
 mod commands;
@@ -25,6 +28,7 @@ mod hooks;
 mod extras;
 mod hover;
 mod lang;
+mod login;
 mod mcp;
 mod native;
 mod media;
@@ -77,9 +81,21 @@ pub fn hook_bridge(agent: &str, event: &str) {
     mcp::hook(agent, event);
 }
 
+/// `sympony --dev-eval <window> <script | @file>` (main.rs; test builds only): the exit code.
+#[cfg(feature = "dev-drive")]
+pub fn dev_eval(window: &str, script: &str) -> i32 {
+    devdrive::client(window, script)
+}
+
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| settings_window::open(app, None)))
+    let mut builder = tauri::Builder::default();
+    // (a test build on a data folder of its own runs beside the installed Sympony: without this it would only open
+    // that one's Settings and quit; CONTRIBUTING.md, Live checks)
+    let beside = cfg!(feature = "dev-drive") && std::env::var_os("SYMPONY_DATA_DIR").is_some();
+    if !beside {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| settings_window::open(app, None)));
+    }
+    builder
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(shell::plugin())
         .setup(|app| {
@@ -129,6 +145,7 @@ pub fn run() {
             adhan::register(&mut reg, app.handle());
             github::register(&mut reg, app.handle());
             feed::register(&mut reg, app.handle());
+            custom_modules::register(&mut reg, app.handle());
             todosync::register(&mut reg, app.handle(), &data_dir);
             gcal::register(&mut reg, app.handle(), &data_dir);
             agents::register(&mut reg, app.handle());
@@ -179,12 +196,15 @@ pub fn run() {
                 settings_window::open(app.handle(), Some("about".into()));
             }
             background::start(app.handle());
+            login::sync(app.handle(), true);
             media::start(app.handle());
             watchers::start(app.handle());
             notif::start(app.handle());
             everyday::start(app.handle());
             calendar::start(app.handle());
             todosync::start(app.handle());
+            #[cfg(feature = "dev-drive")]
+            devdrive::start(app.handle());
             mcp::start(app.handle());
             hooks::start(app.handle());
             hooks::paseo_start(app.handle());

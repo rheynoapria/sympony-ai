@@ -7,7 +7,12 @@
 #   release/build.sh [--clean]   --clean: drop target/ afterwards
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PY=$(command -v python3 || command -v python)
+# (on Windows, python3 can be the Microsoft Store's alias, which only prints "Python was not found": take one that runs)
+PY=""
+for c in python3 python; do
+  if command -v "$c" >/dev/null && "$c" -c '' 2>/dev/null; then PY=$(command -v "$c"); break; fi
+done
+if [ -z "$PY" ]; then echo "ERROR: Python 3 is needed to build the installer" >&2; exit 1; fi
 V=$("$PY" -I -c 'import json; print(json.load(open("src-tauri/tauri.conf.json"))["version"])')
 OUT="release/out/$V"; mkdir -p "$OUT"
 
@@ -40,8 +45,22 @@ if [ -z "${TAURI_SIGNING_PRIVATE_KEY:-}" ] && [ -f "$PWD/.signing/updater.key" ]
   fi
 fi
 
-bun install --cwd settings-ui --frozen-lockfile && bun run --cwd settings-ui build
+# The Settings app (settings-ui -> frontend/settings-dist, which git doesn't keep and the app embeds when it's
+# compiled): its build has to succeed, or the installer would carry whatever Settings was built last. (Before, a failed
+# `bun install` in `install && build` skipped the build, and `set -e` doesn't stop on a failed && list.) A bun older than
+# settings-ui/bun.lock can't read it: with the packages already installed, that's only a warning.
+if ! bun install --cwd settings-ui --frozen-lockfile; then
+  if [ -d settings-ui/node_modules ]; then
+    echo "WARNING: bun install failed (bun $(bun --version) may be older than settings-ui/bun.lock: run 'bun upgrade'); building Settings with the packages already installed" >&2
+  else
+    echo "ERROR: bun install failed and settings-ui has no packages installed" >&2
+    exit 1
+  fi
+fi
+bun run --cwd settings-ui build
 B=target/release/bundle
+# (each bundler's folder keeps the installers of earlier builds, and everything in it is copied into $OUT below)
+rm -f "$B"/nsis/*.exe "$B"/deb/*.deb "$B"/rpm/*.rpm "$B"/appimage/*.AppImage
 
 sign_updater_artifact() {
   local target="$1"
